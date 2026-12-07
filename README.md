@@ -47,6 +47,15 @@ The fixture carries pi's default compaction summary and the same session's memor
 - `session_before_compact` — replaces pi's default summary with the KB-grounded one; `details` carries `{ source, query, kbSha256, revisions, generatedAt }`
 - `before_agent_start` — rehydrates what-we-know once per session (cross-session memory, which pi has none of beyond AGENTS.md)
 
+## In-harness live smoke (2026-12-07, pi 1.7.0)
+
+Run against a real session (`hetzner/zai-org/GLM-5.3`, same-session continuation):
+
+- the model called `memory.assert` twice unprompted-by-anything-but-a-request; provenance landed as `pi:entry:cb879611` in the session graph `contextual-live-smoke`
+- a follow-up prompt answered purely from the injected `<memory-contextual>` block, citing each fact's origin entry id — cross-session memory pi has no other source of
+- with project-local compaction settings forced to trip (`reserveTokens` above the window, deleted afterwards), `session_before_compact` fired three times; each `CompactionEntry` carries `fromHook: true` and `details: { source: "contextual-kb", query: "canonical", kbSha256, generatedAt, liveFacts }`, with every fact in the summary cited to its entry id
+- the model raw-querying with `memory.query` noticed `ex:use-flat-summaries` present in the store but absent from the canonical header — the stale/canonical split visible from the inside
+
 ## Notes (findings the code records)
 
 - n3 2.x parses `<< s p o >>` into RDF 1.2 shape (`?r rdf:reifies <<( s p o )>>`); Comunica 5's classic SPARQL-star patterns match it — verified end-to-end (`scripts/check-rdf-star.mjs`, `scripts/check-sparql-star.mjs`).
