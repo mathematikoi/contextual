@@ -75,6 +75,12 @@ Byte-order of the N-Quads file may drift across save→load→save; sorted-conte
 
 Behavioural benchmarks (LongMemEval / MemoryAgentBench class) are deliberately parked until the v2 auto-extraction write path exists — agent-authored memory can't honestly compete on recall QA, and the survey already showed update/forgetting/provenance (contextual's strengths) are thinnest there anyway.
 
+## v2 write path: propose → quarantine → gate → promote
+
+`src/extract.ts` + the extension's `agent_settled` hook (env `CONTEXTUAL_EXTRACT=on`, default off). An LLM extractor mines only watermarked-new transcript entries at idle — never the rehydration block or tool calls, so extraction cannot feed on itself. Candidates land solely in a quarantine graph; mechanical gates (shape/predicate allowlist, confidence ≥ 0.7, provenance must resolve to a real entry id, type-consistency vs canonical, duplicates no-op) decide promotion through the same assert path as tool-written memory — provenance and authorship (`extraction:agent:<model>`) intact. Value changes retire the superseded statement (`mem:retiredBy`, never deleted; canonical excludes it, stale shows it). `scripts/acceptance-v2.ts` proves the seven candidate archetypes headlessly; the acceptance famously caught an inverted-map gate bug that would have retired a live Decision while promoting a contradiction.
+
+Live (hetzner/GLM-5.3): with memory tools denied, three stated decisions were mined from the settled run — 6 candidates, 6/6 promoted with true origin entry ids; second in-session prompt mined only the new pair; save→load→save stable with quarantine records on board. Reasoning models need maxTokens ≥ 8192 for this call — small budgets are eaten by thinking before any text block.
+
 ## Notes (findings the code records)
 
 - n3 2.x parses `<< s p o >>` into RDF 1.2 shape (`?r rdf:reifies <<( s p o )>>`); Comunica 5's classic SPARQL-star patterns match it — verified end-to-end (`scripts/check-rdf-star.mjs`, `scripts/check-sparql-star.mjs`).
