@@ -13,7 +13,7 @@ import { MEM, PI, RDF, RDFS, XSD } from "./vocab.js";
 const EX = "https://contextual.project/ns/ex#";
 const NS: Record<string, string> = { mem: MEM, pi: PI, rdf: RDF, rdfs: RDFS, xsd: XSD, ex: EX };
 
-const HEAD = Object.entries(NS)
+export const HEAD = Object.entries(NS)
   .map(([k, v]) => `PREFIX ${k}: <${v}> `)
   .join("\n");
 
@@ -37,7 +37,7 @@ export const shrink = (iri: string): string =>
   Object.entries(NS).reduce((acc, [p, ns]) => acc.replaceAll(ns, p + ":"), iri ?? "");
 
 /** Supersession edges live in the changelog graph; paths through them must be scoped. */
-const CHANGELOG_SCOPE = `GRAPH <${PI}graph/changelog> { ?x <${MEM}supersedes>+ ?s }`;
+export const CHANGELOG_SCOPE = `GRAPH <${PI}graph/changelog> { ?x <${MEM}supersedes>+ ?s }`;
 
 const expand = (term: string): string =>
   term === "a"
@@ -69,13 +69,20 @@ async function run(kb: MemStore, body: string): Promise<Record<string, string>[]
 const PI_IRI = PI;
 
 /** Session graphs are joined via the meta registry (full IRIs: traqula rejects '/' in prefixed local names). */
-const SESSION_JOIN = `GRAPH <${PI_IRI}graph/meta> { ?entry <${PI_IRI}seenIn> ?g }`;
+export const SESSION_JOIN = `GRAPH <${PI_IRI}graph/meta> { ?entry <${PI_IRI}seenIn> ?g }`;
 
+/** Provenance join through the explicit reifier node. Note: NOT star-sugar —
+ *  repeated OPTIONAL star joins cost >100x more in Comunica at scale; REQUIRED
+ *  joins are ~50x faster still. Invariant: every writer annotates what it
+ *  asserts (store.assert/supersede do), so required joins are safe here; a
+ *  payload row without annotations is a validator finding, not something the
+ *  query layer should silently tolerate. */
 const ANNO = `
-    OPTIONAL { << ?s ?p ?o >> mem:extractedFrom ?e }
-    OPTIONAL { << ?s ?p ?o >> mem:assertedAt ?when }
-    OPTIONAL { << ?s ?p ?o >> mem:confidence ?c }
-    OPTIONAL { << ?s ?p ?o >> mem:model ?m }`;
+    ?r <${RDF}reifies> <<( ?s ?p ?o )>> .
+    ?r <${MEM}extractedFrom> ?e .
+    ?r <${MEM}assertedAt> ?when .
+    ?r <${MEM}confidence> ?c .
+    ?r <${MEM}model> ?m .`;
 
 function merge(rows: Record<string, string>[]): Provenance[] {
   const byTriple = new Map<string, Provenance>();
@@ -98,14 +105,16 @@ function merge(rows: Record<string, string>[]): Provenance[] {
 }
 
 export async function canonical(kb: MemStore): Promise<Provenance[]> {
+  // MINUS + explicit reifier join: ~50x faster than FILTER NOT EXISTS with
+  // star-sugar annotations at S3 scale (see bench, 2026-12-07 probe)
   return merge(
     await run(
       kb,
       `SELECT ?s ?p ?o ?e ?when ?c ?m WHERE {
-    ${SESSION_JOIN}
-    GRAPH ?g { ?s ?p ?o }
-    FILTER NOT EXISTS { ${CHANGELOG_SCOPE} }
-    ${ANNO}
+    { ${SESSION_JOIN}
+      GRAPH ?g { ?s ?p ?o }
+      ${ANNO} }
+    MINUS { ${CHANGELOG_SCOPE} }
   }`
     )
   );
@@ -126,15 +135,15 @@ export async function stale(kb: MemStore): Promise<Provenance[]> {
 }
 
 export async function provenanceOf(kb: MemStore, fact: Fact): Promise<Provenance> {
-  const t3 = `<< ${sparqlName(fact.s)} ${sparqlName(fact.p)} ${sparqlName(fact.o)} >>`;
   const rows = await run(
     kb,
-    `SELECT ?e ?when ?c ?m ?r WHERE {
-    ${t3} mem:extractedFrom ?e .
-    OPTIONAL { ${t3} <${MEM}assertedAt> ?when }
-    OPTIONAL { ${t3} <${MEM}confidence> ?c }
-    OPTIONAL { ${t3} <${MEM}model> ?m }
-    OPTIONAL { ${t3} <${MEM}rationale> ?r }
+    `SELECT ?e ?when ?c ?m ?rat ?r WHERE {
+    ?r <${RDF}reifies> <<( ${sparqlName(fact.s)} ${sparqlName(fact.p)} ${sparqlName(fact.o)} )>> .
+    ?r <${MEM}extractedFrom> ?e .
+    OPTIONAL { ?r <${MEM}assertedAt> ?when }
+    OPTIONAL { ?r <${MEM}confidence> ?c }
+    OPTIONAL { ?r <${MEM}model> ?m }
+    OPTIONAL { ?r <${MEM}rationale> ?rat }
   }`
   );
   const pick = (k: string) => rows.find((r) => r[k])?.[k];
@@ -146,7 +155,7 @@ export async function provenanceOf(kb: MemStore, fact: Fact): Promise<Provenance
     assertedAt: pick("when"),
     confidence: pick("c"),
     model: pick("m"),
-    rationale: pick("r"),
+    rationale: pick("rat"),
   };
 }
 
@@ -155,11 +164,10 @@ export async function extractedBy(kb: MemStore, entryId: string): Promise<Proven
     await run(
       kb,
       `SELECT ?s ?p ?o ?e ?when ?c ?m WHERE {
+    { VALUES ?e { "pi:entry:${entryId}" } }
     ${SESSION_JOIN}
     GRAPH ?g { ?s ?p ?o }
-    << ?s ?p ?o >> mem:extractedFrom ?e .
-    FILTER(?e = "pi:entry:${entryId}")
-    ${ANNO.replace(/<< \?s \?p \?o >>/g, "<< ?s ?p ?o >>")}
+    ${ANNO}
   }`
     )
   );
@@ -172,12 +180,11 @@ export async function contextAbout(kb: MemStore, seeds: string[]): Promise<Prove
     await run(
       kb,
       `SELECT ?s ?p ?o ?e ?when ?c ?m WHERE {
-    VALUES ?seed { ${values} }
-    ${SESSION_JOIN}
-    GRAPH ?g { ?s ?p ?o }
-    FILTER(?s = ?seed || ?o = ?seed)
-    FILTER NOT EXISTS { ${CHANGELOG_SCOPE} }
-    ${ANNO}
+    { VALUES ?seed { ${values} }
+      ${SESSION_JOIN}
+      GRAPH ?g { ?s ?p ?o }
+      ${ANNO} }
+    MINUS { ${CHANGELOG_SCOPE} }
   }`
     )
   );

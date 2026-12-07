@@ -56,6 +56,25 @@ Run against a real session (`hetzner/zai-org/GLM-5.3`, same-session continuation
 - with project-local compaction settings forced to trip (`reserveTokens` above the window, deleted afterwards), `session_before_compact` fired three times; each `CompactionEntry` carries `fromHook: true` and `details: { source: "contextual-kb", query: "canonical", kbSha256, generatedAt, liveFacts }`, with every fact in the summary cited to its entry id
 - the model raw-querying with `memory.query` noticed `ex:use-flat-summaries` present in the store but absent from the canonical header — the stale/canonical split visible from the inside
 
+## Benchmarks (mechanical, seeded; `npm run bench`)
+
+Deterministic multi-session scenarios (typed statements, scripted reversals, relations, injected contradictions + dangling provenance), replayed through the real library. Artifacts in `bench/results-*.json`.
+
+| scale | quads | completeness | stale leaks | provenance | violations detected | assert µs | canonical ms | compaction ms | context tok | flat-JSON tok | sha stable |
+|-------|-------|-------------|-------------|------------|--------------------|----------|--------------|---------------|-------------|---------------|-------------|
+| 40 entities | 647 | 1.0 | 0 | 1.0 | 5/5 + 5/5 | 0.11 | 26 | 28 | 905 | 1039 | ✓ |
+| 100 | 1490 | 1.0 | 0 | 1.0 | 5/5 + 5/5 | 0.05 | 66 | 86 | 2079 | 2413 | ✓ |
+| 250 | 3585 | 1.0 | 0 | 1.0 | 5/5 + 5/5 | 0.04 | 330 | 372 | 4783 | 5501 | ✓ |
+
+The bench earned its keep twice over — both product optimizations were found by it, not by intuition:
+
+1. **Star sugar is expensive**: four `<< ?s ?p ?o >>` OPTIONAL joins cost >100× in Comunica; one explicit `?r rdf:reifies <<( s p o )>>` join performs the same retrieval in ~1/170th the time.
+2. **`FILTER NOT EXISTS` + property paths re-walk per binding**: `MINUS` over the changelog graph is ~50× (14.5s → 330ms at 3.6k quads), with a `OPTIONAL`-inside-MINUS trap worth remembering: optionals there cost more than required joins given our annotate-everything invariant.
+
+Byte-order of the N-Quads file may drift across save→load→save; sorted-content stability (which `kbSha256` hashes) does not.
+
+Behavioural benchmarks (LongMemEval / MemoryAgentBench class) are deliberately parked until the v2 auto-extraction write path exists — agent-authored memory can't honestly compete on recall QA, and the survey already showed update/forgetting/provenance (contextual's strengths) are thinnest there anyway.
+
 ## Notes (findings the code records)
 
 - n3 2.x parses `<< s p o >>` into RDF 1.2 shape (`?r rdf:reifies <<( s p o )>>`); Comunica 5's classic SPARQL-star patterns match it — verified end-to-end (`scripts/check-rdf-star.mjs`, `scripts/check-sparql-star.mjs`).

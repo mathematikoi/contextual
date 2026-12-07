@@ -8,7 +8,8 @@
     "build": "tsc",
     "start": "node dist/cli.js",
     "acceptance": "tsx scripts/acceptance.ts",
-    "demo": "tsx src/cli.ts compact fixtures/session.jsonl"
+    "demo": "tsx src/cli.ts compact fixtures/session.jsonl",
+    "bench": "tsx scripts/bench.ts"
   },
   "keywords": [],
   "author": "",

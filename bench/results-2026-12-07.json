@@ -1,0 +1,146 @@
+[
+  {
+    "scale": "S1/40",
+    "entities": 40,
+    "ops": {
+      "asserts": 89,
+      "supersedes": 3,
+      "total": 92
+    },
+    "store": {
+      "quads": 647,
+      "nqBytes": 105088,
+      "serializeMs": 1,
+      "loadMs": 4,
+      "kbShaStable": true,
+      "kbSha256": "e252f9dddc341890"
+    },
+    "correctness": {
+      "required": 69,
+      "completeness": 1,
+      "missingSample": [],
+      "stalenessLeaks": 0,
+      "provenanceResolvable": 69,
+      "provenanceRatio": 1,
+      "contradictionsDetected": 5,
+      "contradictionsInjected": 5,
+      "danglesDetected": 5,
+      "danglesInjected": 5,
+      "cycleOk": true
+    },
+    "latency": {
+      "assertUs": 0.108,
+      "supersedeUs": 0.118,
+      "canonicalMs": 26,
+      "canonicalWarmMs": 59,
+      "staleMs": 9,
+      "contextAboutMs": 87,
+      "contextAboutFacts": 84,
+      "provenanceMs": 4.297,
+      "compactionMs": 28,
+      "leakMs": 0,
+      "replayMs": 10
+    },
+    "footprint": {
+      "kbContextTokens": 905,
+      "flatJsonControlTokens": 1039,
+      "wholeStoreTokens": 26272
+    }
+  },
+  {
+    "scale": "S2/100",
+    "entities": 100,
+    "ops": {
+      "asserts": 206,
+      "supersedes": 6,
+      "total": 212
+    },
+    "store": {
+      "quads": 1490,
+      "nqBytes": 242056,
+      "serializeMs": 2,
+      "loadMs": 6,
+      "kbShaStable": true,
+      "kbSha256": "a45093f385177e70"
+    },
+    "correctness": {
+      "required": 178,
+      "completeness": 1,
+      "missingSample": [],
+      "stalenessLeaks": 0,
+      "provenanceResolvable": 178,
+      "provenanceRatio": 1,
+      "contradictionsDetected": 5,
+      "contradictionsInjected": 5,
+      "danglesDetected": 5,
+      "danglesInjected": 5,
+      "cycleOk": true
+    },
+    "latency": {
+      "assertUs": 0.045,
+      "supersedeUs": 0.064,
+      "canonicalMs": 66,
+      "canonicalWarmMs": 72,
+      "staleMs": 23,
+      "contextAboutMs": 371,
+      "contextAboutFacts": 193,
+      "provenanceMs": 2.498,
+      "compactionMs": 86,
+      "leakMs": 0,
+      "replayMs": 10
+    },
+    "footprint": {
+      "kbContextTokens": 2079,
+      "flatJsonControlTokens": 2413,
+      "wholeStoreTokens": 60514
+    }
+  },
+  {
+    "scale": "S3/250",
+    "entities": 250,
+    "ops": {
+      "asserts": 479,
+      "supersedes": 29,
+      "total": 508
+    },
+    "store": {
+      "quads": 3585,
+      "nqBytes": 582895,
+      "serializeMs": 5,
+      "loadMs": 11,
+      "kbShaStable": true,
+      "kbSha256": "662a8da0bb6cf981"
+    },
+    "correctness": {
+      "required": 418,
+      "completeness": 1,
+      "missingSample": [],
+      "stalenessLeaks": 0,
+      "provenanceResolvable": 418,
+      "provenanceRatio": 1,
+      "contradictionsDetected": 5,
+      "contradictionsInjected": 5,
+      "danglesDetected": 5,
+      "danglesInjected": 5,
+      "cycleOk": true
+    },
+    "latency": {
+      "assertUs": 0.035,
+      "supersedeUs": 0.04,
+      "canonicalMs": 330,
+      "canonicalWarmMs": 323,
+      "staleMs": 33,
+      "contextAboutMs": 1986,
+      "contextAboutFacts": 433,
+      "provenanceMs": 2.673,
+      "compactionMs": 372,
+      "leakMs": 0,
+      "replayMs": 18
+    },
+    "footprint": {
+      "kbContextTokens": 4783,
+      "flatJsonControlTokens": 5501,
+      "wholeStoreTokens": 145724
+    }
+  }
+]
