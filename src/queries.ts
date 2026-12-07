@@ -39,6 +39,9 @@ export const shrink = (iri: string): string =>
 /** Supersession edges live in the changelog graph; paths through them must be scoped. */
 export const CHANGELOG_SCOPE = `GRAPH <${PI}graph/changelog> { ?x <${MEM}supersedes>+ ?s }`;
 
+/** Statement-level retirement (mem:retiredBy): excluded from canonical, surfaced by stale. */
+export const RETIRED_MINUS = `MINUS { ?r <${MEM}retiredBy> ?retiredBy }`;
+
 const expand = (term: string): string =>
   term === "a"
     ? RDF + "type"
@@ -77,12 +80,19 @@ export const SESSION_JOIN = `GRAPH <${PI_IRI}graph/meta> { ?entry <${PI_IRI}seen
  *  asserts (store.assert/supersede do), so required joins are safe here; a
  *  payload row without annotations is a validator finding, not something the
  *  query layer should silently tolerate. */
-const ANNO = `
+export const ANNO = `
     ?r <${RDF}reifies> <<( ?s ?p ?o )>> .
     ?r <${MEM}extractedFrom> ?e .
     ?r <${MEM}assertedAt> ?when .
     ?r <${MEM}confidence> ?c .
     ?r <${MEM}model> ?m .`;
+
+/** The canonical (rehydratable) set: live session facts minus entity-superseded minus statement-retired. */
+const CANONICAL_BODY = `{ ${SESSION_JOIN}
+      GRAPH ?g { ?s ?p ?o }
+      ${ANNO} }
+    MINUS { ${CHANGELOG_SCOPE} }
+    ${RETIRED_MINUS}`;
 
 function merge(rows: Record<string, string>[]): Provenance[] {
   const byTriple = new Map<string, Provenance>();
@@ -111,10 +121,7 @@ export async function canonical(kb: MemStore): Promise<Provenance[]> {
     await run(
       kb,
       `SELECT ?s ?p ?o ?e ?when ?c ?m WHERE {
-    { ${SESSION_JOIN}
-      GRAPH ?g { ?s ?p ?o }
-      ${ANNO} }
-    MINUS { ${CHANGELOG_SCOPE} }
+    ${CANONICAL_BODY}
   }`
     )
   );
@@ -125,10 +132,15 @@ export async function stale(kb: MemStore): Promise<Provenance[]> {
     await run(
       kb,
       `SELECT ?s ?p ?o ?e ?when ?c ?m WHERE {
-    ${SESSION_JOIN}
-    GRAPH ?g { ?s ?p ?o }
-    ${CHANGELOG_SCOPE} .
-    ${ANNO}
+    { { ${SESSION_JOIN}
+        GRAPH ?g { ?s ?p ?o }
+        ${ANNO}
+        ?r <${MEM}retiredBy> ?retiredBy } }
+    UNION
+    { { ${SESSION_JOIN}
+        GRAPH ?g { ?s ?p ?o }
+        ${ANNO} }
+      ${CHANGELOG_SCOPE} }
   }`
     )
   );

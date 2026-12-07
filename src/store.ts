@@ -13,7 +13,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { DataFactory, Parser, Store, type Quad, type Quad_Subject, type Quad_Predicate, type Quad_Object, type Term } from "n3";
-import { CHANGELOG, MEM, META, PREFIXES, RDF, sessionGraph } from "./vocab.js";
+import { CHANGELOG, MEM, META, PREFIXES, RDF, XSD, sessionGraph } from "./vocab.js";
 
 const { namedNode, literal, quad, defaultGraph, blankNode } = DataFactory;
 
@@ -198,6 +198,44 @@ export class MemStore {
     }
     this.markEntry(input.session, input.entryId);
     return { by: input.by, dead: deadArr };
+  }
+
+  /** Reifier URI for a statement's annotation node (stable identity: hash of the triple). */
+  static reifierOf(s: string, p: string, o: string): string {
+    const id = createHash("sha256")
+      .update(`${expand(s)}|${expand(p)}|${expand(o)}`)
+      .digest("hex")
+      .slice(0, 12);
+    return `${MEM}ann/${id}`;
+  }
+
+  /** Statement-level retirement (the value-update tombstone): annotations on
+   *  the retired statement's reifier node say it was replaced by `by` — kept,
+   *  auditable, excluded from future context. Never deletes. Everything lives
+   *  in the default graph next to the original provenance annotations.
+   *  Written directly on the reifier URI — never via `<< >>` sugar, which
+   *  mints a blank node per parse and would break snapshots' stability. */
+  retire(input: {
+    s: string;
+    p: string;
+    o: string;
+    by: { s: string; p: string; o: string };
+    entryId: string;
+    session: string;
+    model?: string;
+    rationale?: string;
+  }) {
+    const old = MemStore.reifierOf(input.s, input.p, input.o);
+    const next = MemStore.reifierOf(input.by.s, input.by.p, input.by.o);
+    const lines = [
+      `<${old}> <${MEM}retiredBy> <${next}>`,
+      `<${old}> <${MEM}retiredAt> "${new Date().toISOString()}"^^<${XSD}dateTime>`,
+      `<${old}> <${MEM}extractedFrom> "pi:entry:${input.entryId}"`,
+    ];
+    if (input.model) lines.push(`<${old}> <${MEM}model> "${input.model.replace(/"/g, '\\"')}"`);
+    if (input.rationale) lines.push(`<${old}> <${MEM}rationale> ${JSON.stringify(input.rationale)}`);
+    this.ingestAnnotations(lines.join(" .\n") + " .\n");
+    return { retired: `${input.s} ${input.p} ${input.o}`, by: `${input.by.s} ${input.by.p} ${input.by.o}` };
   }
 
   /** entry id -> which session graph it appeared in (audit reverse index). */

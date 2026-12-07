@@ -13,7 +13,7 @@
       "serializeMs": 1,
       "loadMs": 4,
       "kbShaStable": true,
-      "kbSha256": "e252f9dddc341890"
+      "kbSha256": "2a287d13ff661472"
     },
     "correctness": {
       "required": 69,
@@ -29,15 +29,15 @@
       "cycleOk": true
     },
     "latency": {
-      "assertUs": 0.108,
-      "supersedeUs": 0.118,
-      "canonicalMs": 26,
-      "canonicalWarmMs": 59,
-      "staleMs": 9,
-      "contextAboutMs": 87,
+      "assertUs": 0.11,
+      "supersedeUs": 0.12,
+      "canonicalMs": 29,
+      "canonicalWarmMs": 66,
+      "staleMs": 13,
+      "contextAboutMs": 88,
       "contextAboutFacts": 84,
-      "provenanceMs": 4.297,
-      "compactionMs": 28,
+      "provenanceMs": 3.737,
+      "compactionMs": 31,
       "leakMs": 0,
       "replayMs": 10
     },
@@ -61,7 +61,7 @@
       "serializeMs": 2,
       "loadMs": 6,
       "kbShaStable": true,
-      "kbSha256": "a45093f385177e70"
+      "kbSha256": "95ccc72133a831e4"
     },
     "correctness": {
       "required": 178,
@@ -77,15 +77,15 @@
       "cycleOk": true
     },
     "latency": {
-      "assertUs": 0.045,
-      "supersedeUs": 0.064,
-      "canonicalMs": 66,
-      "canonicalWarmMs": 72,
-      "staleMs": 23,
-      "contextAboutMs": 371,
+      "assertUs": 0.044,
+      "supersedeUs": 0.059,
+      "canonicalMs": 88,
+      "canonicalWarmMs": 82,
+      "staleMs": 24,
+      "contextAboutMs": 381,
       "contextAboutFacts": 193,
-      "provenanceMs": 2.498,
-      "compactionMs": 86,
+      "provenanceMs": 2.701,
+      "compactionMs": 100,
       "leakMs": 0,
       "replayMs": 10
     },
@@ -107,9 +107,9 @@
       "quads": 3585,
       "nqBytes": 582895,
       "serializeMs": 5,
-      "loadMs": 11,
+      "loadMs": 10,
       "kbShaStable": true,
-      "kbSha256": "662a8da0bb6cf981"
+      "kbSha256": "9d4b5fb7f9506f4c"
     },
     "correctness": {
       "required": 418,
@@ -125,17 +125,17 @@
       "cycleOk": true
     },
     "latency": {
-      "assertUs": 0.035,
-      "supersedeUs": 0.04,
-      "canonicalMs": 330,
-      "canonicalWarmMs": 323,
-      "staleMs": 33,
-      "contextAboutMs": 1986,
+      "assertUs": 0.04,
+      "supersedeUs": 0.042,
+      "canonicalMs": 434,
+      "canonicalWarmMs": 456,
+      "staleMs": 39,
+      "contextAboutMs": 1970,
       "contextAboutFacts": 433,
-      "provenanceMs": 2.673,
-      "compactionMs": 372,
+      "provenanceMs": 2.587,
+      "compactionMs": 428,
       "leakMs": 0,
-      "replayMs": 18
+      "replayMs": 21
     },
     "footprint": {
       "kbContextTokens": 4783,
