@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { MemStore } from "../../dist/store.js";
 import { canonical, stale } from "../../dist/queries.js";
 import { kbCompaction } from "../../dist/compaction.js";
+import { runExtraction, type Candidate } from "../../dist/extract.js";
 import { QueryEngine } from "@comunica/query-sparql";
 
 const MEM_DIR = join(process.cwd(), ".pi", "memory");
@@ -31,12 +32,113 @@ function loadKb(): MemStore {
   return kb;
 }
 
+/** v2 write path — extraction at idle (agent_settled), env-gated.
+ *  CONTEXTUAL_EXTRACT=on → LLM extractor on the session's current model
+ *  (empty/anything else → off). Watermark: per session, last harvested entry
+ *  id; restart loses it, which is safe — the duplicate gate no-ops repeats.
+ *  Rehydration custom messages and tool calls are never harvested, so
+ *  extraction cannot feed on itself. */
+const EXTRACT_MODE = process.env.CONTEXTUAL_EXTRACT ?? "";
+const watermark = new Map<string, string>();
+let appendToSession: ((entry: any) => void) | null = null;
+
+function harvestText(entries: any[]): { id: string; text: string }[] {
+  const out: { id: string; text: string }[] = [];
+  for (const e of entries) {
+    if (e.type !== "message" || !e.message) continue;
+    const role = e.message.role;
+    const content = Array.isArray(e.message.content) ? e.message.content : [e.message.content];
+    let text = "";
+    for (const c of content as any[]) {
+      if (typeof c === "string") text += c + " ";
+      else if (c?.type === "text") text += c.text + " ";
+      else if (c?.type === "toolCall") text += `${c.name}(${JSON.stringify(c.arguments)}) `;
+    }
+    if (text.trim()) out.push({ id: e.id, text: `[${e.id}] ${role}: ${text.trim()}` });
+  }
+  return out;
+}
+
+const EXTRACTION_PROMPT = `Extract durable, project-relevant statements from the transcript below. Output JSON ONLY, an array with one object per statement:
+{"s": "ex:<kebab-slug>", "p": "a" | "mem:label" | "mem:relatesTo" | "mem:decides", "o": "...", "fromEntryId": "<entry id, exactly as inside the [id:....] prefix>", "confidence": <number 0..1>, "rationale": "<short>"}
+Rules:
+- predicate "a" takes o from: mem:Decision, mem:Constraint, mem:Task
+- objects are prefixed names, or quoted strings for labels: "quoted label text"
+- confidence below 0.7 is discarded by the gate; use it as your uncertainty knife
+- prefer durable project knowledge: decisions made, constraints agreed, task states, stable relationships
+- do NOT extract transient chatter, small talk, tool noise
+- if nothing is durable, output []`;
+
+async function extractAtIdle(ctx: any) {
+  const session = ctx.sessionManager.getSessionId() ?? "live";
+  const all: any[] = ctx.sessionManager.getEntries?.() ?? [];
+  const last = watermark.get(session);
+  const lastIndex = last ? all.findIndex((e: any) => e.id === last) : -1;
+  const fresh = all
+    .slice(lastIndex + 1)
+    .filter((e: any) => e.type === "message" && e.message && ["user", "assistant"].includes(e.message.role));
+  if (fresh.length <= 1) return; // a lone new prompt is not a mineable decision
+  const transcript = harvestText(fresh);
+  watermark.set(session, all[all.length - 1]?.id ?? transcript.at(-1)!.id);
+
+  const model = ctx.model!;
+  const response = await ctx.modelRegistry.complete(
+    model,
+    {
+      messages: [
+        {
+          role: "user" as const,
+          content: [
+            {
+              type: "text" as const,
+              text:
+                EXTRACTION_PROMPT +
+                "\n\n<transcript>\n" +
+                transcript.map((t) => t.text).join("\n") +
+                "\n</transcript>",
+            },
+          ],
+          timestamp: Date.now(),
+        },
+      ],
+    },
+    { maxTokens: 8192, cacheRetention: "none" } // e.g. 2048 starves thinking-models: reasoning eats the budget before any text block
+  );
+  const raw = (response.content ?? []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("");
+  const jsonMatch = raw.match(/\[[\s\S]*\]/);
+  const candidates: Candidate[] = jsonMatch ? JSON.parse(jsonMatch[0]) : [];
+
+  const report = await runExtraction(loadKb(), {
+    session,
+    entryIds: new Set(all.map((e: any) => e.id)),
+    candidates,
+    extractorName: `agent:${model.id}`,
+  });
+  await loadKb().save(MEM_DIR);
+  try {
+    appendToSession?.({
+      type: "custom",
+      customType: "contextual.extraction-run",
+      data: { runId: report.runId, promoted: report.promoted, valueUpdated: report.valueUpdated, duplicate: report.duplicate, rejected: report.rejected, quarantined: report.outcomes.length },
+    });
+  } catch {}
+  ctx.ui.notify(
+    `contextual extraction: ${report.promoted} promoted, ${report.valueUpdated} updated, ${report.duplicate} dup, ${report.rejected} rejected (${transcript.length} entries mined)`,
+    "info"
+  );
+  for (const o of report.outcomes.filter((x: any) => x.disposition === "rejected")) {
+    ctx.ui.notify(`  rejected ${o.candidate.s} ${o.candidate.p} ${o.candidate.o} — ${o.reason}`, "warning");
+  }
+}
+
 async function persist(ctx: ExtensionContext) {
   const { sha256 } = await loadKb().save(MEM_DIR);
   ctx.ui.setStatus("contextual", `kbsha:${sha256}`);
 }
 
 export default function (pi: ExtensionAPI) {
+  appendToSession = (entry: any) => pi.appendEntry(entry);
+
   pi.on("session_start", async (_event, ctx) => {
     rehydrated = false;
     loadKb();
@@ -163,6 +265,15 @@ export default function (pi: ExtensionAPI) {
         details: { ...result.details, liveFacts: result.facts.length },
       },
     };
+  });
+
+  pi.on("agent_settled", async (_event, ctx) => {
+    if (!EXTRACT_MODE) return; // off unless opted in
+    try {
+      await extractAtIdle(ctx);
+    } catch (e: any) {
+      ctx.ui.notify(`contextual extraction failed: ${String(e).slice(0, 140)}`, "warning");
+    }
   });
 
   pi.on("session_shutdown", async (_event, ctx) => {
