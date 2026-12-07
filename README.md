@@ -82,3 +82,42 @@ Behavioural benchmarks (LongMemEval / MemoryAgentBench class) are deliberately p
 - Traqula (Comunica's parser) rejects `/` inside prefixed local names: query-side graph references use full IRIs.
 
 Out of PoC scope (per the specification in Notion): auto-extraction, embeddings, cross-project federation, /tree branch semantics, full SHACL.
+
+## Appendix — premises and results, without the jargon
+
+### The problem
+
+A coding agent works like someone whose entire working day — every message received, every command run, every file inspected — lives on one whiteboard with limited room (the "context window"). When the whiteboard fills, something must be erased. Existing tools (pi included) erase the old scribbles by asking the model itself to rewrite them into one prose paragraph — the "compaction summary" — and hand that paragraph forward. The hazards are exactly what you'd expect: the paragraph forgets decisions, resurrects ideas that were abandoned mid-conversation, or states events with fuzzy confidence. And once the original is summarized away, you can no longer check what was claimed or why.
+
+### The premise
+
+Contextual keeps a second record — a structured ledger — that the agent writes to deliberately as it works. When the whiteboard must be cleared, instead of gambling on one paragraph, the ledger is queried for exactly the statements that are still valid for the job at hand. Two bets ride on this:
+
+1. **Targeted memory.** What stays on the whiteboard is chosen by query, not by prose: an abandoned approach can provably never come back; a live decision can provably never fall off.
+2. **Auditable memory.** Every ledger entry carries its receipt: which original conversation turn it was condensed from, when, by which model. "Why does the agent believe this?" is always checkable back to the transcript.
+
+### The semantic-web words, translated
+
+The ledger is built on public standards for machine-checkable knowledge — the same family of standards behind how libraries and governments describe data — rather than a private format:
+
+- **Statement (triple).** The ledger's unit is a tiny three-part sentence: subject — predicate — object. *"the flat-summaries approach" — "is a" — "decision".* Atomic sentences are easy to check, query, and count; prose paragraphs are not.
+- **RDF.** The standard grammar for those sentences. Being a standard matters the way being HTML matters: any tool can read our ledger, not just ours.
+- **Named graph.** Each conversation files its statements in its own drawer, so audit can always say which drawer (which session) a fact came from.
+- **RDF-star (the receipt mechanism).** The standard's extension that lets you attach facts about facts — chiefly *"this was recorded from original message xyz"*, plus when and with what confidence. Every contextual statement carries this.
+- **Supersession (never delete).** Decisions change. Instead of erasing the old one, the newer one is linked as its replacement: *"the RDF approach replaces the flat-summaries approach."* The old entry stays put, marked dead — like a corrected line in a lab notebook, still legible, still countable, just no longer current. Queries exclude the dead automatically; auditors can always see the full history.
+- **SPARQL.** The query language for such ledgers — the SQL of statements. "Which still-valid decisions and constraints apply to this file?" is one SPARQL query, receipts included.
+- **Ontology and reasoning (budget-sized).** A small machine-checked rulebook about the vocabulary: a Decision and a Constraint are different kinds of thing, so a statement claiming to be both is flagged automatically — the way a spellchecker catches a typo, not a human writing prose "feelings".
+
+### The memory-benchmark words, translated
+
+A **benchmark** is a standardized measuring rod: the same exam administered the same way, so numbers can be compared. The well-known public benchmarks for chat-memory systems — LoCoMo, LongMemEval, MemoryArena, MemoryAgentBench and cousins — are mostly **recall exams**: "given a long chat history, did the system remember the answer to question Q?", graded by another LLM acting as judge. That is a fine exam for systems whose whole job is hoovering up chat history and answering trivia about it. It is the wrong exam for contextual in this stage: contextual's memory is written deliberately by the agent (high quality, low volume), not mass-extracted — so a recall exam would measure the wrong thing until the extraction layer exists (v2). And notably, the standard benchmarks under-test precisely what contextual is strongest at — updating a fact when reality changes, forgetting cleanly (with receipts!), and provenance back to source — because the survey in the discovery workload found that grading those dimensions is where public benchmarks are thinnest. So we built a mechanical exam instead (below), and the public recall exams stay on the roadmap until the v2 write path can honestly sit them.
+
+### The results, translated
+
+**1. The courtroom demo (headless).** We scripted a session that decides approach A, later reverses to approach B, then fills the whiteboard. Read mechanically: the ledger-grounded context contained every still-valid decision and constraint — provably, not plausibly; the abandoned approach A never reappeared; every fact named the original message it came from; and a deliberately planted contradicting entry was flagged automatically. The control — pi's own prose summary of the same session — contained zero checkable references and described the abandoned approach as current. That asymmetry is the entire thesis: one summary can be *verified*, the other can only be re-read.
+
+**2. The live run.** A real model, in a real pi session, wrote two facts to the ledger and the receipts pointed at the true transcript turns; a later session, asked "what do you know?", answered purely from the ledger with per-fact sources; and pi accepted the ledger-grounded summary in place of its own, recording a fingerprint of the ledger state into the session's compaction record — pinning “exactly this knowledge, in this state, was what the model acted on.”
+
+**3. The mechanical exam suite.** No LLM opinions: seeded, reproducible scenarios replayed through the real system at three sizes, scored on all-or-nothing checks — every valid fact present, zero dead facts resurrected, every receipt resolving to a real transcript turn, planted mistakes (contradictions, fake receipts) caught. All passed at every scale (647 / 1490 / 3585 ledger records), and the ledger-grounded context needed ~12% fewer tokens than a naive dump of the same facts — relevance beats brute force.
+
+**4. The exam earned its keep.** It immediately caught two efficiency mistakes no one would have spotted by intuition — one query phrasing that made answers take 14.5 seconds (fixed to 0.33), one worth another ~50× — both fixed in the product with numbers to show for it. That is what a benchmark is for.
