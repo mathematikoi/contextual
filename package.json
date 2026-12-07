@@ -1,0 +1,26 @@
+{
+  "name": "contextual",
+  "version": "0.0.1",
+  "description": "",
+  "main": "dist/cli.js",
+  "scripts": {
+    "test": "npm run acceptance",
+    "build": "tsc",
+    "start": "node dist/cli.js",
+    "acceptance": "tsx scripts/acceptance.ts",
+    "demo": "tsx src/cli.ts compact fixtures/session.jsonl"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@comunica/query-sparql": "^5.5.1",
+    "n3": "^2.13.12"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}
