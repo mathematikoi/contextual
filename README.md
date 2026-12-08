@@ -15,6 +15,9 @@ src/validate.ts     audit checks: dangling provenance, disjointness contradictio
                     stale-fact leak, supersede cycles
 src/pi-session.ts   pi JSONL session parsing + memory.* tool-call replay
 src/cli.ts          headless CLI (no pi, no API keys)
+src/studio.ts       the studio: local graph UI over the KB (see Studio)
+src/studio.html     the studio client: canvas force-graph, provenance panel,
+                    visual edits — all writes through the store's own path
 .pi/extensions/     thin pi extension: memory.* tools, custom compaction,
                     session rehydration
 fixtures/session.jsonl   scripted session with a decision reversal and pi's
@@ -30,7 +33,28 @@ npx tsx src/cli.ts compact fixtures/session.jsonl   # default vs KB-grounded com
 npx tsx src/cli.ts audit                            # live vs stale (kept for audit), with entry ids
 npx tsx src/cli.ts validate fixtures/session.jsonl  # the four audit checks
 npm run acceptance                                  # the machine-checked asymmetry demo
+npx tsx src/cli.ts studio                           # visual graph editor at http://127.0.0.1:4141
 ```
+
+## Studio (`npx tsx src/cli.ts studio [port]`)
+
+A local web UI over `.pi/memory`: the knowledge base as a canvas force-graph —
+blue nodes are entities, green are literal values, deleted dots carry their
+provenance (entry ids, assertedAt, confidence, model, rationale) in the side
+panel. Visual edits are real store writes with authorship `ctx-studio`:
+
+- **edit value / withdraw** (a statement): asserts the replacement and stamps
+  `mem:retiredBy` on the old statement's reifier — the exact value-update
+  tombstone of the v2 write path; withdraw self-retires. Nothing is deleted;
+  the audit trail keeps every version, and canonical/stale now show two views
+  of the same history.
+- **supersede** (entities): the changelog tombstone, same as the tool.
+- **edit-value resolution**: reifier hashes cover a term AS WRITTEN — NQ
+  serialization normalizes datatypes, so the studio resolves reifier URIs from
+  the store's own rdf:reifies annotations instead of reconstructing terms
+  (store.retire takes optional oldReifier/newReifier overrides for this).
+
+```bash
 
 ## The asymmetry (acceptance A5)
 

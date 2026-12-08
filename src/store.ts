@@ -210,11 +210,13 @@ export class MemStore {
   }
 
   /** Statement-level retirement (the value-update tombstone): annotations on
-   *  the retired statement's reifier node say it was replaced by `by` — kept,
+   *  the given statement's reifier node say it was replaced by `by` — kept,
    *  auditable, excluded from future context. Never deletes. Everything lives
    *  in the default graph next to the original provenance annotations.
-   *  Written directly on the reifier URI — never via `<< >>` sugar, which
-   *  mints a blank node per parse and would break snapshots' stability. */
+   *  `oldReifier`/`newReifier` let a caller resolve reifier URIs from the
+   *  store's own rdf:reifies annotations when the original term string
+   *  can't be reconstructed byte-identically (hashes are over the term
+   *  AS WRITTEN, and NQ serialization normalizes datatypes). */
   retire(input: {
     s: string;
     p: string;
@@ -224,9 +226,11 @@ export class MemStore {
     session: string;
     model?: string;
     rationale?: string;
+    oldReifier?: string;
+    newReifier?: string;
   }) {
-    const old = MemStore.reifierOf(input.s, input.p, input.o);
-    const next = MemStore.reifierOf(input.by.s, input.by.p, input.by.o);
+    const old = input.oldReifier ?? MemStore.reifierOf(input.s, input.p, input.o);
+    const next = input.newReifier ?? MemStore.reifierOf(input.by.s, input.by.p, input.by.o);
     const lines = [
       `<${old}> <${MEM}retiredBy> <${next}>`,
       `<${old}> <${MEM}retiredAt> "${new Date().toISOString()}"^^<${XSD}dateTime>`,

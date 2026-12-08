@@ -5,7 +5,7 @@
   "main": "dist/cli.js",
   "scripts": {
     "test": "npm run acceptance",
-    "build": "tsc",
+    "build": "tsc && cp src/studio.html dist/",
     "start": "node dist/cli.js",
     "acceptance": "tsx scripts/acceptance.ts",
     "demo": "tsx src/cli.ts compact fixtures/session.jsonl",

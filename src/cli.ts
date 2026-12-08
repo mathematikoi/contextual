@@ -12,6 +12,7 @@ import { kbCompaction } from "./compaction.js";
 import { canonical, provenanceOf, shrink, stale } from "./queries.js";
 import { keptTail, parseSession, replay, type Session } from "./pi-session.js";
 import { MemStore } from "./store.js";
+import { Studio, serve } from "./studio.js";
 import { validateAll } from "./validate.js";
 
 const [cmd, ...args] = process.argv.slice(2);
@@ -88,6 +89,14 @@ switch (cmd) {
     console.log(JSON.stringify(result.details));
     break;
   }
+  case "studio": {
+    const port = Number(args.find((a) => /^\d+$/.test(a)) ?? 4141);
+    const studio = Studio.load(dir);
+    const { sha256 } = await studio.kb.serialize();
+    console.log(`memory: ${studio.kb.store.size} quads, kbsha:${sha256}`);
+    await serve(studio, port);
+    break;
+  }
   default:
-    console.log("commands: load | knowledge | audit [s p o] | validate <session.jsonl> | compact <session.jsonl>");
+    console.log("commands: load | knowledge | audit [s p o] | validate <session.jsonl> | compact <session.jsonl> | studio [port]");
 }

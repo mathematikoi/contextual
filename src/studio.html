@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>contextual studio</title>
+<style>
+  :root { color-scheme: dark; --live: #7aa2f7; --stale: #3b4261; --lit: #b8ce5a; --sel: #e0af68; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; background: #101014; color: #c0caf5; overflow: hidden; }
+  #graph { position: absolute; inset: 0; }
+  #panel { position: absolute; top: 0; right: 0; width: 370px; height: 100%; overflow-y: auto; background: #16161e; border-left: 1px solid #292e42; padding: 14px; }
+  #status { position: absolute; top: 10px; left: 12px; color: #565f89; }
+  h3 { margin: 0 0 8px; color: var(--sel); font-size: 13px; word-break: break-all; }
+  .kv { margin: 2px 0; color: #9aa5ce; word-break: break-all; }
+  .kv b { color: #c0caf5; font-weight: normal; }
+  button { background: #24283b; border: 1px solid #3b4261; color: #c0caf5; font: inherit; padding: 4px 10px; cursor: pointer; border-radius: 4px; margin: 3px 4px 3px 0; }
+  button:hover { border-color: var(--live); color: #fff; }
+  button.danger:hover { border-color: #f7768e; color: #f7768e; }
+  input { width: 100%; background: #1f2335; border: 1px solid #3b4261; color: #c0caf5; font: inherit; padding: 5px 7px; border-radius: 4px; margin: 3px 0; }
+  input[type="checkbox"] { width: auto; }
+  label { color: #565f89; display: block; margin-top: 8px; }
+  .hint { color: #565f89; margin-top: 12px; }
+  hr { border: none; border-top: 1px solid #292e42; margin: 14px 0; }
+  #toast { position: absolute; bottom: 12px; left: 12px; color: var(--lit); }
+  .pill { color: #565f89; }
+  .pill .live { color: var(--lit); }
+  a.edge-link { color: var(--live); cursor: pointer; text-decoration: underline; }
+</style>
+</head>
+<body>
+<canvas id="graph"></canvas>
+<div id="status"></div>
+<div id="toast"></div>
+<div id="panel">
+  <h3>contextual studio</h3>
+  <div class="kv">click a node or edge for provenance &amp; edits</div>
+  <hr />
+  <label>s — subject</label>
+  <input id="ns" placeholder="ex:user" />
+  <label>p — predicate</label>
+  <input id="np" placeholder="mem:label" />
+  <label>o — object (IRI, prefixed name, or plain-text literal)</label>
+  <input id="no" placeholder="lives in Morocco" />
+  <label>confidence (0..1)</label>
+  <input id="nc" type="number" min="0" max="1" step="0.1" value="1" />
+  <button id="add">assert</button>
+  <hr />
+  <label>supersede — by replaces dead (entity IRIs)</label>
+  <input id="sby" placeholder="by — the surviving thing" />
+  <input id="sdead" placeholder="dead — the thing now dead" />
+  <button id="sup">tombstone</button>
+  <hr />
+  <label><input id="showstale" type="checkbox" /> show retired &amp; superseded (history)</label>
+  <div class="hint">every write goes through the store's own assert / retire / supersede — provenance stamped ctx−studio, append-only, nothing is ever deleted.</div>
+  <hr />
+  <div id="selbox"><h3>nothing selected</h3><div class="kv">click a node or edge for provenance &amp; edits</div></div>
+</div>
+<script>
+"use strict";
+const canvas = document.getElementById("graph");
+const ctx = canvas.getContext("2d");
+const toastEl = document.getElementById("toast");
+const toast = (m) => { toastEl.textContent = m; setTimeout(() => (toastEl.textContent = ""), 3500); };
+const size = () => {
+  canvas.width = canvas.clientWidth * devicePixelRatio;
+  canvas.height = canvas.clientHeight * devicePixelRatio;
+  ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+};
+addEventListener("resize", size); size();
+
+// graph model: src/studio.ts /api/graph → facts (shrunk prefixed terms; literal values are bare text)
+let facts = [];   // { id, s, p, o, status, entryIds, ... }
+let nodes = [];   // { t, lit, x, y, vx, vy }
+let edges = [];   // { fact, a, b } node indices
+let sel = null;   // { kind: "node", t } | { kind: "edge", id }
+let showStale = false;
+const W = () => canvas.clientWidth, H = () => canvas.clientHeight;
+
+async function api(method, path, body) {
+  const r = await fetch(path, method === "GET" ? {} : { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json();
+  if (!r.ok) { toast("✗ " + (j.error ?? r.status)); throw new Error(j.error); }
+  return j;
+}
+
+/** A term is a literal if it is not prefixed/IRI — canonical() strips the quotes. */
+const isLiteral = (t) => !/^[a-z][a-z0-9-]*:/i.test(t) && !t.startsWith("<");
+
+function buildGraph() {
+  const id2node = new Map();
+  const nodeOf = (t) => {
+    if (!id2node.has(t)) {
+      id2node.set(t, nodes.length);
+      nodes.push({ t, lit: isLiteral(t), x: W() / 2 + (Math.random() - .5) * 320, y: H() / 2 + (Math.random() - .5) * 220, vx: 0, vy: 0 });
+    }
+    return id2node.get(t);
+  };
+  nodes = []; edges = [];
+  for (const f of facts) {
+    if (f.status !== "live" && !showStale) continue;
+    edges.push({ fact: f, a: nodeOf(f.s), b: nodeOf(f.o) });
+  }
+}
+
+async function load() {
+  const g = await api("GET", "/api/graph");
+  facts = g.facts;
+  const live = facts.filter((f) => f.status === "live").length;
+  document.getElementById("status").textContent = `kbsha:${g.kbSha256} · ${live} live · ${facts.length - live} stale`;
+  buildGraph();
+  renderSel();
+}
+
+// ---- physics: O(n²) repulsion + edge springs + mild center gravity + damping
+function step() {
+  for (let i = 0; i < nodes.length; i++) {
+    for (let j = i + 1; j < nodes.length; j++) {
+      const a = nodes[i], b = nodes[j];
+      let dx = a.x - b.x, dy = a.y - b.y;
+      let d2 = dx * dx + dy * dy;
+      if (d2 < 1) { dx = Math.random(); dy = Math.random(); d2 = dx * dx + dy * dy; }
+      const f = 2600 / d2; // cap: very close nodes push hard
+      a.vx += (dx * f); a.vy += (dy * f);
+      b.vx -= (dx * f); b.vy -= (dy * f);
+    }
+  }
+  for (const e of edges) {
+    const a = nodes[e.a], b = nodes[e.b];
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const d = Math.sqrt(dx * dx + dy * dy) || 1;
+    const f = (d - 130) * 0.0025;
+    a.vx += (dx / d) * f; a.vy += (dy / d) * f;
+    b.vx -= (dx / d) * f; b.vy -= (dy / d) * f;
+  }
+  for (const n of nodes) {
+    n.vx += (W() / 2 - n.x) * 0.0008;
+    n.vy += (H() / 2 - n.y) * 0.0008 * 1.1;
+    n.vx *= 0.86; n.vy *= 0.86;
+    n.x = Math.max(30, Math.min(W() - 30, n.x + n.vx));
+    n.y = Math.max(20, Math.min(H() - 20, n.y + n.vy));
+  }
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W(), H());
+  for (const e of edges) {
+    const a = nodes[e.a], b = nodes[e.b];
+    const onEdge = sel?.kind === "edge" && sel.id === e.fact.id;
+    const touchesSel = sel?.kind === "node" && (a.t === sel.t || b.t === sel.t);
+    const stale = e.fact.status !== "live";
+    ctx.strokeStyle = onEdge || touchesSel
+      ? getComputedStyle(document.documentElement).getPropertyValue("--sel").trim()
+      : stale ? varOf("--stale") : varOf("--live");
+    ctx.globalAlpha = stale && !onEdge ? 0.55 : 1;
+    ctx.lineWidth = onEdge || touchesSel ? 2.5 : 1.3;
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    const label = e.fact.p.replace(/^.*:/, "");
+    const midx = (a.x + b.x) / 2, midy = (a.y + b.y) / 2;
+    ctx.font = "11px ui-monospace, Menlo, monospace";
+    ctx.fillStyle = onEdge ? "#e0af68" : stale ? "#414862" : "#9aa5ce";
+    ctx.fillText(label, midx + 3, midy - 4);
+    ctx.globalAlpha = 1;
+  }
+  for (const n of nodes) {
+    const on = sel?.kind === "node" && n.t === sel.t;
+    ctx.beginPath(); ctx.arc(n.x, n.y, on ? 9 : 6, 0, Math.PI * 2);
+    ctx.fillStyle = on ? "#e0af68" : n.lit ? varOf("--lit") : varOf("--live");
+    ctx.fill();
+    ctx.font = "12px ui-monospace, Menlo, monospace";
+    ctx.fillStyle = on ? "#e0af68" : "#c0caf5";
+    ctx.fillText(n.t, n.x + 11, n.y + 4);
+  }
+}
+const varOf = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+function loop() { step(); draw(); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+
+// ---- picking
+function dist2(px, py, x, y) { return (px - x) ** 2 + (py - y) ** 2; }
+function distSeg2(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1, dy = y2 - y1, l2 = dx * dx + dy * dy;
+  const t = l2 ? Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / l2)) : 0;
+  return dist2(px, py, x1 + t * dx, y1 + t * dy);
+}
+function pick(mx, my) {
+  for (const n of nodes) if (dist2(mx, my, n.x, n.y) < 100) return { kind: "node", t: n.t };
+  let best = null, bestD = 64;
+  for (const e of edges) {
+    const a = nodes[e.a], b = nodes[e.b];
+    const d = distSeg2(mx, my, a.x, a.y, b.x, b.y);
+    if (d < bestD) { bestD = d; best = { kind: "edge", id: e.fact.id }; }
+  }
+  return best;
+}
+
+canvas.addEventListener("click", (ev) => { sel = pick(ev.offsetX, ev.offsetY); renderSel(); });
+
+// ---- right panel
+const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+function factById(id) { return facts.find((f) => f.id === id); }
+
+function renderSel() {
+  let html = "";
+  if (!sel) {
+    html = `<h3>nothing selected</h3><div class="kv">click a node or edge</div>`;
+  } else if (sel.kind === "node") {
+    const own = facts.filter((f) => f.s === sel.t || f.o === sel.t);
+    html += `<h3>node — ${esc(sel.t)}</h3>`;
+    for (const f of own.slice(0, 30)) {
+      const pill = f.status === "live" ? "" : ` <span class="pill">(${f.status})</span>`;
+      html += `<div class="kv">· <a class="edge-link" data-id="${esc(f.id)}">${esc(f.s)} ${esc(f.p)} ${esc(f.o)}</a>${pill}</div>`;
+    }
+    html += `<div class="hint">click a statement for its provenance and edit actions</div>`;
+  } else {
+    const f = factById(sel.id);
+    if (!f) html = `<h3>gone</h3>`;
+    else {
+      html += `<h3>statement ${f.status === "live" ? "" : "(" + esc(f.status) + ")"}</h3>`
+        + `<div class="kv"><b>${esc(f.s)}</b></div>`
+        + `<div class="kv">${esc(f.p)}</div>`
+        + `<div class="kv"><b>${esc(f.o)}</b></div>`
+        + `<div class="kv">source: pi:entry:${f.entryIds.map(esc).join(", pi:entry:")}</div>`
+        + (f.assertedAt ? `<div class="kv">asserted: ${esc(f.assertedAt)}</div>` : "")
+        + (f.confidence ? `<div class="kv">confidence: ${esc(f.confidence)}</div>` : "")
+        + (f.model ? `<div class="kv">by: ${esc(f.model)}</div>` : "")
+        + (f.rationale ? `<div class="kv">why: ${esc(f.rationale)}</div>` : "");
+      if (f.status === "live") {
+        html += `<hr />`
+          + `<label>new object value</label><input id="eobj" value="${esc(f.o)}" />`
+          + `<button id="edot">edit value</button>`
+          + `<button id="hit" class="danger">withdraw</button>`
+          + `<div class="hint">edit asserts the new value and retires this statement by it; withdraw self-retires — both stay in the audit trail.</div>`;
+      }
+    }
+  }
+  const box = document.getElementById("selbox");
+  box.outerHTML = `<div id="selbox">${html}</div>`;
+  document
+    .getElementById("selbox")
+    .querySelectorAll("a.edge-link")
+    .forEach((a) =>
+      a.addEventListener("click", () => { sel = { kind: "edge", id: a.dataset.id }; renderSel(); }));
+  document.getElementById("edot")?.addEventListener("click", async () => {
+    const f = factById(sel.id); const newO = document.getElementById("eobj").value.trim();
+    if (!f || !newO) return;
+    await api("POST", "/api/edit", { s: f.s, p: f.p, o: f.o, newO });
+    toast(`✓ ${f.p} → edited; old statement retired, kept for audit`);
+    await load(); sel = null; renderSel();
+  });
+  document.getElementById("hit")?.addEventListener("click", async () => {
+    const f = factById(sel.id);
+    if (!f) return;
+    await api("POST", "/api/remove", { s: f.s, p: f.p, o: f.o });
+    toast("✓ withdrawn — retired, kept for audit, never rehydrated");
+    await load(); sel = null; renderSel();
+  });
+}
+
+// ---- forms
+document.getElementById("add").addEventListener("click", async () => {
+  const s = document.getElementById("ns").value.trim();
+  const p = document.getElementById("np").value.trim();
+  const o = document.getElementById("no").value.trim();
+  const confidence = Number(document.getElementById("nc").value);
+  if (!s || !p || !o) return toast("✗ s, p, o are all required");
+  await api("POST", "/api/add", { s, p, o, confidence });
+  toast(`✓ asserted ${s} ${p} ${o}`);
+  await load();
+});
+document.getElementById("sup").addEventListener("click", async () => {
+  const by = document.getElementById("sby").value.trim();
+  const dead = document.getElementById("sdead").value.trim();
+  if (!by || !dead) return toast("✗ both by and dead are required");
+  await api("POST", "/api/supersede", { by, dead });
+  toast(`✓ ${dead} tombstoned — replaced by ${by}`);
+  await load();
+});
+document.getElementById("showstale").addEventListener("change", (e) => { showStale = e.target.checked; buildGraph(); });
+
+load();
+</script>
+</body>
+</html>
