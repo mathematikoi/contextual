@@ -55,7 +55,7 @@ standing — *disagreements stay in the graph*, both claims live and linked, exa
 what a multi-agent factory needs when a fact is true in prod and false in staging
 (this combines with context namespaces below).
 
-### 2. Epistemic status vocabulary (volatile / under-specified / over-specified)
+### 2. Epistemic status & activity vocabulary (volatile / under-specified / over-specified / hot / cold)
 
 - `mem:volatility: stable | durable | volatile` — expected change frequency,
   distinct from observed validity. Volatile statements carry expiry hints:
@@ -69,8 +69,35 @@ what a multi-agent factory needs when a fact is true in prod and false in stagin
   - **over-specified**: context was collapsed away dangerously (a prod-only
     fact generalized to all environments). Cheap to mark, expensive to miss;
     flag for de-scoping review.
-- Both statuses are assertable, reviewable, and citable — same as any statement.
-  Extraction proposes them; reviewers confirm them.
+- **Activity metadata — reads are writes.** Knowledge access is recorded:
+  every retrieval that surfaces a statement, and every consumer that cites it,
+  appends an *access receipt* (timestamp, reader, session, query class) into
+  a machine-authored access graph; periodic aggregation rolls this into
+  windowed activity metadata on statements — recency-weighted, counted by
+  *distinct readers* rather than raw hits. The payoff is a two-sided
+  inventory:
+  - **high-activity knowledge** = the factory's true spine — the facts every
+    session leans on (which may differ from what the documented process
+    *claims* is important; that gap is itself a finding); pinned in
+    compaction, prioritized for review, its under-specified instances are the
+    highest-value boundary probes.
+  - **low-activity knowledge** = cold inventory — dead weight, or simply
+    niche; cold + volatile + past-expiry = the natural retirement queue.
+  - **activity × volatility × specificity** composes into automatic review
+    triage: high-activity + volatile → urgent review; high-activity +
+    under-specified → investigate boundaries now; low-activity + contested →
+    stale dispute, reopen or close.
+- Hazard declared up front: activity-guided ranking has a feedback loop
+  (popular knowledge attracts more reads → more popularity; compaction that
+  preserves the hot starves the cold). Mitigations are contract, not policy:
+  decayed windows over all-time counts, distinct-reader weighting, and the
+  invariants that (a) access receipts never override provenance or recency in
+  ranking, and (b) nothing is ever deleted, so cold knowledge is always
+  recoverable by query. v2's "no feedback loop" principle is kept — read-path
+  telemetry records; it does not steer silently.
+- Both statuses and activity aggregates are assertable, reviewable, and
+  citable — same as any statement. Extraction proposes them; reviewers
+  confirm them.
 
 ### 3. Knowledge crystals — import/export (sharing between projects & factories)
 
@@ -104,9 +131,12 @@ queryable object.
    agents writing the same project ledger across parallel sessions; authorship-aware
    `ctx why`; a real factory loop (implementation scope) as the proof workplace.
    ~90% already exists — this is mostly dogfood + presentation.
-2. **v3.1 — epistemic vocabulary**: volatility + specificity + review states, extended
-   SHACL, `ctx knowledge` gains a status view, extraction proposes annotations.
-   The first genuinely new query class: "the under-specified inventory".
+2. **v3.1 — epistemic & activity vocabulary**: volatility + specificity + review
+   states + access receipts and their aggregates, extended SHACL, `ctx knowledge`
+   gains a status view, extraction proposes annotations, the read path records
+   access receipts. The first genuinely new query classes: the under-specified
+   inventory, and the hot/cold inventory of the knowledge the factory actually
+   uses vs. pretends to use.
 3. **v3.2 — crystals**: export/import with preserved provenance, contract validation
    at the border, review-via-PR on Gitea; factory-to-factory share.
 
