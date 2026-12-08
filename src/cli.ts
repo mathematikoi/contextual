@@ -14,6 +14,7 @@ import { keptTail, parseSession, replay, type Session } from "./pi-session.js";
 import { MemStore } from "./store.js";
 import { Studio, serve } from "./studio.js";
 import { validateAll } from "./validate.js";
+import { quarantineFor } from "./extract.js";
 
 const [cmd, ...args] = process.argv.slice(2);
 const dir = (() => {
@@ -97,6 +98,64 @@ switch (cmd) {
     await serve(studio, port);
     break;
   }
+  case "why": {
+    // ctx why <subject> | ctx why <s> <p> <o> — the receipts, narrated
+    const [as, ap, ao] = args.filter((a) => !a.startsWith("--"));
+    const kb = loadKb();
+    if (as && ap && ao) {
+      console.log(JSON.stringify(await provenanceOf(kb, { s: as, p: ap, o: ao }), null, 2));
+      break;
+    }
+    if (!as) {
+      console.log("usage: why <subject> | why <s> <p> <o>");
+      break;
+    }
+    const live = await canonical(kb);
+    const dead = await stale(kb);
+    const factsAbout = [...live, ...dead].filter((f) => f.s === as);
+    const liveSet = new Set(live.map((f) => `${f.s}|${f.p}|${f.o}`));
+    const slug = as.replace(/^.*:/, "");
+    const supersedesBy: string[] = [];
+    const replacedBy: string[] = [];
+    const { shrink } = await import("./queries.js");
+    for (const q of kb.store.match(null, null, null, null)) {
+      if (!q.predicate.value.endsWith("#supersedes")) continue;
+      const subjSlug = shrink(q.subject.value).replace(/^.*:/, "");
+      const objSlug = shrink(q.object.value).replace(/^.*:/, "");
+      if (subjSlug === slug) supersedesBy.push(shrink(q.object.value));
+      if (objSlug === slug) replacedBy.unshift(shrink(q.subject.value));
+    }
+    const proposals = quarantineFor(kb, `https://contextual.project/ns/ex#${slug}`);
+
+    const status = live.some((f) => f.s === as)
+      ? "canonical (live knowledge)"
+      : factsAbout.length
+        ? "stale (superseded or retired; kept for audit, never rehydrated)"
+        : "unknown to memory";
+    console.log(`=== ${as} — ${status}`);
+    for (const f of factsAbout) {
+      const author = f.model?.startsWith("extraction:")
+        ? `extracted (${f.model})`
+        : f.model
+          ? `agent-authored (${f.model})`
+          : "agent-authored";
+      const stated = liveSet.has(`${f.s}|${f.p}|${f.o}`) ? "live" : "stale";
+      console.log(
+        `  - ${f.p} ${f.o.startsWith('"') ? f.o : f.o} — ${stated} · ${author} · pi:entry:${f.entryIds.join(", ")} · ${f.assertedAt ?? "?"} · conf ${f.confidence ?? "?"}${f.rationale ? ` · ${f.rationale}` : ""}`
+      );
+    }
+    if (supersedesBy.length) console.log(`  replaced: ${[...new Set(supersedesBy)].join(", ")}`);
+    if (replacedBy.length) console.log(`  replaced by: ${[...new Set(replacedBy)].join(", ")}`);
+    if (proposals.length) {
+      console.log("  extraction proposals about it:");
+      for (const r of proposals) {
+        console.log(
+          `    - ${r.disposition ?? "?"}${r.reason ? ` (${r.reason})` : ""} · run ${r.fromRun ?? "?"} · conf ${r.confidence ?? "?"}${r.rationale ? ` · ${r.rationale}` : ""}`
+        );
+      }
+    }
+    break;
+  }
   default:
-    console.log("commands: load | knowledge | audit [s p o] | validate <session.jsonl> | compact <session.jsonl> | studio [port]");
+    console.log("commands: load | knowledge | audit [s p o] | validate <session.jsonl> | compact <session.jsonl> | studio [port] | why <subject>");
 }

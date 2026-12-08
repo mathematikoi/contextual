@@ -61,9 +61,10 @@ export interface RunReport {
   rejected: number;
 }
 
-/** Predicates the extractor may write. v2 POC allowlist; grow deliberately. */
-const ALLOWED_PREDICATES = new Set(["a", "rdf:type", "mem:label", "mem:relatesTo", "mem:decides"]);
-const CONFIDENCE_FLOOR = 0.7;
+/** Hard defaults for the soft rules; the live values are read from the KB
+ *  ("constraints as data") so rule changes are receipt-ed memory writes. */
+const DEFAULT_ALLOWED_PREDICATES = new Set(["a", "rdf:type", "mem:label", "mem:relatesTo", "mem:decides"]);
+const DEFAULT_CONFIDENCE_FLOOR = 0.7;
 const TYPES = new Set(["mem:Decision", "mem:Constraint", "mem:Task"]);
 const RDF_TYPE = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
 
@@ -114,6 +115,8 @@ export async function runExtraction(
   const graph = quarantineGraph(opts.session, runId);
   const extractor = `extraction:${opts.extractorName ?? "v2"}`;
   const outcomes: Outcome[] = [];
+  const ALLOWED_PREDICATES = rulePredicates(kb, DEFAULT_ALLOWED_PREDICATES);
+  const CONFIDENCE_FLOOR = ruleValue(kb, "confidence-floor", DEFAULT_CONFIDENCE_FLOOR);
 
   const live = await canonical(kb);
   const liveKeys = new Set(live.map((f) => `${shrink(f.s)}|${f.p}|${objKey(f.o)}`));
@@ -235,3 +238,66 @@ export async function runExtraction(
 }
 
 export { quarantineGraph };
+
+/** Quarantine proposals touching a subject — the "what did extraction say about this"
+ *  half of `ctx why`. Old runs stay queryable forever; nothing is ever deleted. */
+export interface QuarantineRecord {
+  id: string;
+  s: string;
+  p: string;
+  o: string;
+  disposition?: string;
+  reason?: string;
+  confidence?: string;
+  fromRun?: string;
+  extractedFrom?: string;
+  rationale?: string;
+}
+
+export function quarantineFor(kb: MemStore, subject: string): QuarantineRecord[] {
+  const records = new Map<string, QuarantineRecord>();
+  for (const q of kb.store.match(null, null, null, null)) {
+    if (!q.graph.value.includes("/quarantine/")) continue;
+    if (q.subject.termType !== "NamedNode") continue;
+    const id = q.subject.value.split("/").pop()!;
+    const rec: QuarantineRecord = records.get(id) ?? { id, s: "", p: "", o: "" };
+    const pred = q.predicate.value.split("#").pop()!;
+    const val = q.object.value;
+    if (pred === "qs" && (val === subject || val.endsWith("#" + subject.split("#").pop()))) rec.s = val;
+    if (pred === "qp") rec.p = val;
+    if (pred === "qo") rec.o = val;
+    if (pred === "disposedAs") rec.disposition = val.split("#").pop();
+    if (pred === "reason") rec.reason = val.split("#").pop();
+    if (pred === "confidence") rec.confidence = val;
+    if (pred === "fromRun") rec.fromRun = val;
+    if (pred === "extractedFrom") rec.extractedFrom = val;
+    if (pred === "rationale") rec.rationale = val;
+    records.set(id, rec);
+  }
+  const want = subject.split("#").pop()!;
+  return [...records.values()].filter((r) => r.s && (r.s === subject || r.s === want || r.s.endsWith(`#${want}`)));
+}
+
+const RULES = "https://contextual.project/ns/ex#rule/";
+const MEM_VALUE = `${MEM}value`;
+
+/** Soft rules ("constraints as data"): ex:rule/<name> mem:value <number>.
+ *  Absent -> default. Changing a rule is itself a receipt-ed memory write. */
+export function ruleValue(kb: MemStore, rule: string, fallback: number): number {
+  for (const q of kb.store.match(namedNode(`${RULES}${rule}`), namedNode(MEM_VALUE), null, null)) {
+    const v = Number(q.object.value);
+    if (!Number.isNaN(v)) return v;
+  }
+  return fallback;
+}
+
+/** Predicate allowlist as data: ex:rule/allowed-predicates mem:value 1 ->
+ *  the set comes from the mem:target list of predicates... simple form:
+ *  ex:rule/allowed-predicates mem:value "a,mem:label,mem:relatesTo,mem:decides". */
+export function rulePredicates(kb: MemStore, fallback: Set<string>): Set<string> {
+  for (const q of kb.store.match(namedNode(`${RULES}allowed-predicates`), namedNode(MEM_VALUE), null, null)) {
+    const parsed = q.object.value.split(",").map((s: string) => s.trim()).filter(Boolean);
+    if (parsed.length > 0) return new Set(parsed);
+  }
+  return fallback;
+}
