@@ -1,0 +1,9 @@
+extraction effort: high + json_schema + ledger-in-view (consolidation) (answering/judging stay at low)
+loaded 500 records; selecting up to 1 per type, max 1
+types in run: single-session-assistant
+
+=== [1/1] 7161e7e2 (single-session-assistant) ===
+Q: I'm checking our previous chat about the shift rotation sheet for GM social media agents. Can you remind me what was the rotation for Admon on a Sunday? | gold: Admon was assigned to the 8 am - 4 pm (Day Shift) on Sundays.
+windows: 24 (turns: 550)
+  window 1/24: +5 promoted, 2 rejected
+  window 4/24: +4 promoted, 1 rejected

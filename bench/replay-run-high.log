@@ -1,0 +1,112 @@
+extraction effort: high (answering/judging stay at low — the ladder varies extraction only)
+loaded 500 records; selecting up to 1 per type, max 6
+types in run: single-session-user, multi-session, single-session-preference, temporal-reasoning, knowledge-update, single-session-assistant
+
+=== [1/6] e47becba (single-session-user) ===
+Q: What degree did I graduate with? | gold: Business Administration
+windows: 24 (turns: 550)
+  window 1/24: +16 promoted, 0 rejected
+  window 4/24: +1 promoted, 3 rejected
+  window 7/24: +1 promoted, 4 rejected
+  window 10/24: +8 promoted, 5 rejected
+  window 13/24: +2 promoted, 2 rejected
+  window 16/24: +5 promoted, 0 rejected
+  window 19/24: +8 promoted, 9 rejected
+  window 22/24: +7 promoted, 7 rejected
+  window 24/24: +8 promoted, 2 rejected
+canonical facts: 143
+memory:    [hit] You hold a degree in Business Administration.
+transcript:[hit] You graduated with a degree in Business Administration.
+
+=== [2/6] 0a995998 (multi-session) ===
+Q: How many items of clothing do I need to pick up or return from a store? | gold: 3
+windows: 24 (turns: 484)
+  window 1/24: +20 promoted, 0 rejected
+  window 4/24: +1 promoted, 3 rejected
+  window 7/24: +3 promoted, 6 rejected
+  window 10/24: +6 promoted, 9 rejected
+  window 13/24: +8 promoted, 4 rejected
+  window 16/24: +4 promoted, 3 rejected
+  window 19/24: +6 promoted, 2 rejected
+  window 22/24: +1 promoted, 8 rejected
+  window 24/24: +1 promoted, 2 rejected
+canonical facts: 160
+memory:    [miss] The memory only shows one item — a pair of boots to pick up from Zara (conf 0.9).
+transcript:[miss] You need to pick up 2 items — your navy blue blazer from the dry cleaner and the new pair of boots f
+
+=== [3/6] 8a2466db (single-session-preference) ===
+Q: Can you recommend some resources where I can learn more about video editing? | gold: The user would prefer responses that suggest resources specifically tailored to Adobe Premiere Pro, especially those tha
+windows: 24 (turns: 508)
+  window 1/24: +0 promoted, 8 rejected
+  window 4/24: +6 promoted, 6 rejected
+  window 7/24: +8 promoted, 0 rejected
+  window 10/24: +6 promoted, 0 rejected
+  window 13/24: +8 promoted, 1 rejected
+  window 16/24: +9 promoted, 3 rejected
+  window 19/24: +7 promoted, 0 rejected
+  window 22/24: +5 promoted, 6 rejected
+  window 24/24: +0 promoted, 8 rejected
+canonical facts: 141
+memory:    [partial] I don't have specific resource recommendations in memory, though I do recall that you're focused on 
+transcript:[partial] To learn more about video editing (specifically Adobe Premiere Pro), the assistant recommended using
+
+=== [4/6] gpt4_59149c77 (temporal-reasoning) ===
+Q: How many days passed between my visit to the Museum of Modern Art (MoMA) and the 'Ancient Civilizations' exhibit at the Metropolitan Museum of Art? | gold: 7 days. 8 days (including the last day) is also acceptable.
+windows: 25 (turns: 484)
+  window 1/25: +2 promoted, 25 rejected
+  window 4/25: +4 promoted, 2 rejected
+  window 7/25: +8 promoted, 8 rejected
+  window 10/25: +8 promoted, 5 rejected
+  window 13/25: +1 promoted, 8 rejected
+  window 16/25: +4 promoted, 1 rejected
+  window 19/25: +9 promoted, 1 rejected
+  window 22/25: +3 promoted, 7 rejected
+  window 25/25: +3 promoted, 1 rejected
+canonical facts: 118
+memory:    [miss] I don't have that in memory.
+transcript:[miss] The transcript doesn't specify dates for either visit, so the number of days between your MoMA tour 
+
+=== [5/6] 6a1eabeb (knowledge-update) ===
+Q: What was my personal best time in the charity 5K run? | gold: 25 minutes and 50 seconds (or 25:50)
+windows: 23 (turns: 413)
+  window 1/23: +10 promoted, 5 rejected
+  window 4/23: +8 promoted, 6 rejected
+  window 7/23: +4 promoted, 7 rejected
+  window 10/23: +7 promoted, 3 rejected
+  window 13/23: +5 promoted, 6 rejected
+  window 16/23: +4 promoted, 8 rejected
+  window 19/23: +3 promoted, 3 rejected
+  window 22/23: +11 promoted, 1 rejected
+  window 23/23: +3 promoted, 7 rejected
+canonical facts: 137
+memory:    [miss] I don't have that in memory.
+transcript:[partial] Your personal best time in the charity 5K run was 25:50 (though you earlier mentioned a PB of 27:12 
+
+=== [6/6] 7161e7e2 (single-session-assistant) ===
+Q: I'm checking our previous chat about the shift rotation sheet for GM social media agents. Can you remind me what was the rotation for Admon on a Sunday? | gold: Admon was assigned to the 8 am - 4 pm (Day Shift) on Sundays.
+windows: 24 (turns: 550)
+  window 1/24: +9 promoted, 2 rejected
+  window 4/24: +5 promoted, 4 rejected
+  window 7/24: +6 promoted, 4 rejected
+  window 10/24: +3 promoted, 4 rejected
+  window 13/24: +9 promoted, 1 rejected
+  window 16/24: +0 promoted, 0 rejected
+  window 19/24: +5 promoted, 5 rejected
+  window 22/24: +0 promoted, 0 rejected
+  window 24/24: +5 promoted, 4 rejected
+canonical facts: 115
+memory:    [miss] I don't have that in memory.
+transcript:[hit] On Sunday, Admon worked the 8 am – 4 pm day shift.
+
+==== summary ====
+type | n | memory verdicts | transcript verdicts
+single-session-user | 1 | {"hit":1} | {"hit":1}
+multi-session | 1 | {"miss":1} | {"miss":1}
+single-session-preference | 1 | {"partial":1} | {"partial":1}
+temporal-reasoning | 1 | {"miss":1} | {"miss":1}
+knowledge-update | 1 | {"miss":1} | {"partial":1}
+single-session-assistant | 1 | {"miss":1} | {"hit":1}
+
+aggregates: questions=6 memory answered well=2 transcript answered well=4
+extraction: 1450 candidates -> 809 promoted, 619 rejected, 814 canonical facts total
+artifact: bench/replay-results-high.json

@@ -28,9 +28,16 @@ const args = process.argv.slice(2);
 const numByType = Number(args[args.indexOf("--types") + 1] ?? 1);
 const MAX_RECORDS = Number(args[args.indexOf("--records") + 1] ?? 6);
 const wi = args.indexOf("--max-windows");
+const eIdx = args.indexOf("--effort");
+const EFFORT = eIdx >= 0 ? args[eIdx + 1] : "low";
+const USE_SCHEMA = args.includes("--schema");
+const MIV = args.includes("--memory-in-view"); // ledger-in-view extraction: the consolidation pass
+const tagIdx = args.indexOf("--tag");
+const TAG = tagIdx >= 0 ? args[tagIdx + 1] : `${EFFORT}${USE_SCHEMA ? "-schema" : ""}${MIV ? "-miv" : ""}`;
+console.log(`extraction effort: ${EFFORT}${USE_SCHEMA ? " + json_schema" : ""}${MIV ? " + ledger-in-view (consolidation)" : ""} (answering/judging stay at low)`);
 const MAX_WINDOWS = wi >= 0 ? Number(args[wi + 1]) || 999999 : 999999; // NaN-proof
 
-async function llm(prompt: string, maxTokens = 16384): Promise<string> {
+async function llm(prompt: string, maxTokens = 16384, effort = "low", schemaName?: string): Promise<string> {
   let budget = maxTokens;
   for (let attempt = 0; attempt < 4; attempt++) {
     try {
@@ -43,7 +50,8 @@ async function llm(prompt: string, maxTokens = 16384): Promise<string> {
           // GLM-5.3 burns minutes thinking per window without this;
           // low effort = seconds, negligible reasoning. The budget-doubling
           // fallback below covers the rare thinking-heavy stragglers.
-          reasoning_effort: "low",
+          reasoning_effort: effort,
+          ...(schemaName ? { response_format: { type: "json_schema", json_schema: { name: schemaName, strict: true, schema: EXTRACTION_JSON_SCHEMA } } } : {}),
           messages: [{ role: "user", content: prompt }],
         }),
       });
@@ -80,6 +88,33 @@ Rules:
 - do NOT extract transient chatter, riddle games, small talk, tool noise
 - if nothing is durable, output []`;
 
+/** The extractor's machine contract: malformed candidates become structurally
+ *  impossible at the interface instead of cleaned up at triage. The shape
+ *  gate remains as defense-in-depth (o-vs-predicate coherence, semantics). */
+const EXTRACTION_JSON_SCHEMA: Record<string, unknown> = {
+  type: "object",
+  properties: {
+    candidates: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          s: { type: "string", pattern: "^(ex:[a-z0-9-]+|mem:[a-z0-9-]+)$" },
+          p: { type: "string", enum: ["a", "mem:label", "mem:relatesTo", "mem:decides"] },
+          o: { type: "string" },
+          fromEntryId: { type: "string", pattern: "^lme[0-9a-f]{8}$" },
+          confidence: { type: "number", minimum: 0, maximum: 1 },
+          rationale: { type: "string", maxLength: 120 },
+        },
+        required: ["s", "p", "o", "fromEntryId", "confidence", "rationale"],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ["candidates"],
+  additionalProperties: false,
+} as const;
+
 interface Turn {
   role: string;
   content: string;
@@ -103,7 +138,7 @@ const onlyTypes = onlyIdx >= 0 ? new Set(args[onlyIdx + 1].split(",")) : null;
 // resume: merge into existing artifact rather than clobber it
 const results: RunResult[] = (() => {
   try {
-    return JSON.parse(readFileSync("bench/replay-results.json", "utf8"));
+    return JSON.parse(readFileSync(`bench/replay-results-${TAG}.json`, "utf8"));
   } catch {
     return [];
   }
@@ -196,7 +231,14 @@ for (const [ri, rec] of chosen.entries()) {
   let candidates = 0, promoted = 0, updated = 0, dup = 0, rejected = 0;
   for (const [wi, w] of windows.entries()) {
     const transcript = w.map((l) => l.text).join("\n");
-    const raw = await llm(`${EXTRACTION_PROMPT}\n\n<transcript>\n${transcript}\n</transcript>`);
+    let ledgerView = "";
+    if (MIV) {
+      const known = await canonical(kb);
+      ledgerView = known.length
+        ? `\n<current-memory>\n${renderFacts(known)}\n</current-memory>\nCross-session rules:\n- link entities in this transcript to existing ex: entities from CURRENT MEMORY using mem:relatesTo (people, places, items that recur across sessions)\n- do not re-extract facts already in CURRENT MEMORY (duplicates are discarded anyway)\n- if a new fact updates/contradicts CURRENT MEMORY (a value that changed), extract the NEW value — the gate ties it to the old one\n`
+        : "\n(current memory is empty — extract fresh)\n";
+    }
+    const raw = await llm(`${EXTRACTION_PROMPT}${ledgerView}\n\n<transcript>\n${transcript}\n</transcript>`, 16384, EFFORT, USE_SCHEMA ? "extraction" : undefined);
     const m = raw.match(/\[[\s\S]*\]/);
     let cands: Candidate[] = [];
     try {
@@ -265,7 +307,7 @@ for (const [ri, rec] of chosen.entries()) {
     transcriptAnswer,
     transcriptVerdict: tv.verdict,
   });
-  writeFileSync("bench/replay-results.json", JSON.stringify(results, null, 2));
+  writeFileSync(`bench/replay-results-${TAG}.json`, JSON.stringify(results, null, 2));
 }
 
 // summary
@@ -296,4 +338,4 @@ const agg = results.reduce(
 );
 console.log(`\naggregates: questions=${agg.n} memory answered well=${agg.memOK} transcript answered well=${agg.trOK}`);
 console.log(`extraction: ${agg.candidates} candidates -> ${agg.promoted} promoted, ${agg.rejected} rejected, ${agg.facts} canonical facts total`);
-console.log("artifact: bench/replay-results.json");
+console.log(`artifact: bench/replay-results-${TAG}.json`);

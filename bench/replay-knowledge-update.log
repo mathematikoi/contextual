@@ -1,0 +1,8 @@
+extraction effort: high + json_schema + ledger-in-view (consolidation) (answering/judging stay at low)
+loaded 500 records; selecting up to 1 per type, max 1
+types in run: knowledge-update
+
+=== [1/1] 6a1eabeb (knowledge-update) ===
+Q: What was my personal best time in the charity 5K run? | gold: 25 minutes and 50 seconds (or 25:50)
+windows: 23 (turns: 413)
+  window 1/23: +14 promoted, 1 rejected

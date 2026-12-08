@@ -1,0 +1,142 @@
+[
+  {
+    "question_id": "e47becba",
+    "question_type": "single-session-user",
+    "question": "What degree did I graduate with?",
+    "gold": "Business Administration",
+    "extraction": {
+      "windows": 24,
+      "candidates": 252,
+      "promoted": 142,
+      "valueUpdated": 2,
+      "duplicate": 1,
+      "rejected": 107,
+      "reasons": {
+        "unparseable": 105,
+        "type-conflict": 1,
+        "low-confidence": 1
+      },
+      "canonicalFacts": 143
+    },
+    "memoryAnswer": "You hold a degree in Business Administration.",
+    "memoryVerdict": "hit",
+    "transcriptAnswer": "You graduated with a degree in Business Administration.",
+    "transcriptVerdict": "hit"
+  },
+  {
+    "question_id": "0a995998",
+    "question_type": "multi-session",
+    "question": "How many items of clothing do I need to pick up or return from a store?",
+    "gold": 3,
+    "extraction": {
+      "windows": 24,
+      "candidates": 265,
+      "promoted": 159,
+      "valueUpdated": 3,
+      "duplicate": 1,
+      "rejected": 102,
+      "reasons": {
+        "unparseable": 102
+      },
+      "canonicalFacts": 160
+    },
+    "memoryAnswer": "The memory only shows one item — a pair of boots to pick up from Zara (conf 0.9).",
+    "memoryVerdict": "miss",
+    "transcriptAnswer": "You need to pick up 2 items — your navy blue blazer from the dry cleaner and the new pair of boots from Zara (the 2/5 exchange) — and there's nothing to return, since the-too-small boots were already exchanged.",
+    "transcriptVerdict": "miss"
+  },
+  {
+    "question_id": "8a2466db",
+    "question_type": "single-session-preference",
+    "question": "Can you recommend some resources where I can learn more about video editing?",
+    "gold": "The user would prefer responses that suggest resources specifically tailored to Adobe Premiere Pro, especially those that delve into its advanced settings. They might not prefer general video editing resources or resources related to other video editing software.",
+    "extraction": {
+      "windows": 24,
+      "candidates": 230,
+      "promoted": 140,
+      "valueUpdated": 3,
+      "duplicate": 0,
+      "rejected": 87,
+      "reasons": {
+        "unparseable": 84,
+        "type-conflict": 3
+      },
+      "canonicalFacts": 141
+    },
+    "memoryAnswer": "I don't have specific resource recommendations in memory, though I do recall that you're focused on learning Adobe Premiere Pro advanced settings, cinematic color grading curves, and color grading as part of your video editing practice.",
+    "memoryVerdict": "partial",
+    "transcriptAnswer": "To learn more about video editing (specifically Adobe Premiere Pro), the assistant recommended using Adobe's official documentation and tutorials, YouTube channels like Premiere Bro, Video Copilot, and Adobe Creative Cloud, online courses on platforms like Udemy, LinkedIn Learning, and Skillshare, and communities such as Reddit's r/premierepro and Adobe's Premiere Pro forum.",
+    "transcriptVerdict": "partial"
+  },
+  {
+    "question_id": "gpt4_59149c77",
+    "question_type": "temporal-reasoning",
+    "question": "How many days passed between my visit to the Museum of Modern Art (MoMA) and the 'Ancient Civilizations' exhibit at the Metropolitan Museum of Art?",
+    "gold": "7 days. 8 days (including the last day) is also acceptable.",
+    "extraction": {
+      "windows": 25,
+      "candidates": 237,
+      "promoted": 118,
+      "valueUpdated": 6,
+      "duplicate": 0,
+      "rejected": 113,
+      "reasons": {
+        "unparseable": 111,
+        "low-confidence": 2
+      },
+      "canonicalFacts": 118
+    },
+    "memoryAnswer": "I don't have that in memory.",
+    "memoryVerdict": "miss",
+    "transcriptAnswer": "The transcript doesn't specify dates for either visit, so the number of days between your MoMA tour and the Met's 'Ancient Civilizations' exhibit cannot be determined from the information given.",
+    "transcriptVerdict": "miss"
+  },
+  {
+    "question_id": "6a1eabeb",
+    "question_type": "knowledge-update",
+    "question": "What was my personal best time in the charity 5K run?",
+    "gold": "25 minutes and 50 seconds (or 25:50)",
+    "extraction": {
+      "windows": 23,
+      "candidates": 257,
+      "promoted": 136,
+      "valueUpdated": 3,
+      "duplicate": 0,
+      "rejected": 118,
+      "reasons": {
+        "unparseable": 116,
+        "origin-not-found": 1,
+        "low-confidence": 1
+      },
+      "canonicalFacts": 137
+    },
+    "memoryAnswer": "I don't have that in memory.",
+    "memoryVerdict": "miss",
+    "transcriptAnswer": "Your personal best time in the charity 5K run was 25:50 (though you earlier mentioned a PB of 27:12 in a past run, the most recent time referenced as your personal best is 25:50).",
+    "transcriptVerdict": "partial"
+  },
+  {
+    "question_id": "7161e7e2",
+    "question_type": "single-session-assistant",
+    "question": "I'm checking our previous chat about the shift rotation sheet for GM social media agents. Can you remind me what was the rotation for Admon on a Sunday?",
+    "gold": "Admon was assigned to the 8 am - 4 pm (Day Shift) on Sundays.",
+    "extraction": {
+      "windows": 24,
+      "candidates": 209,
+      "promoted": 114,
+      "valueUpdated": 3,
+      "duplicate": 0,
+      "rejected": 92,
+      "reasons": {
+        "unparseable": 89,
+        "type-conflict": 1,
+        "low-confidence": 2
+      },
+      "canonicalFacts": 115
+    },
+    "memoryAnswer": "I don't have that in memory.",
+    "memoryVerdict": "miss",
+    "transcriptAnswer": "On Sunday, Admon worked the 8 am – 4 pm day shift.",
+    "transcriptVerdict": "hit"
+  }
+]

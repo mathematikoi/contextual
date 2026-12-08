@@ -1,0 +1,14 @@
+extraction effort: high + json_schema + ledger-in-view (consolidation) (answering/judging stay at low)
+loaded 500 records; selecting up to 1 per type, max 6
+types in run: single-session-user, multi-session, single-session-preference, temporal-reasoning, knowledge-update, single-session-assistant
+
+=== [1/6] e47becba (single-session-user) ===
+Q: What degree did I graduate with? | gold: Business Administration
+windows: 24 (turns: 550)
+  window 1/24: +8 promoted, 5 rejected
+  window 4/24: +1 promoted, 0 rejected
+  window 7/24: +0 promoted, 2 rejected
+  window 10/24: +0 promoted, 1 rejected
+  window 13/24: +7 promoted, 0 rejected
+  window 16/24: +6 promoted, 0 rejected
+  window 19/24: +10 promoted, 7 rejected
