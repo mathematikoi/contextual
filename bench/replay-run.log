@@ -1,0 +1,6 @@
+loaded 500 records; selecting up to 1 per type, max 6
+types in run: single-session-user, multi-session, single-session-preference, temporal-reasoning, knowledge-update, single-session-assistant
+
+=== [1/6] e47becba (single-session-user) ===
+Q: What degree did I graduate with? | gold: Business Administration
+windows: 24 (turns: 550)
