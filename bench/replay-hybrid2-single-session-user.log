@@ -1,0 +1,8 @@
+extraction effort: high + json_schema + ledger-in-view (consolidation) (answering/judging stay at low)
+loaded 500 records; selecting up to 1 per type, max 1
+types in run: single-session-user
+
+=== [1/1] e47becba (single-session-user) ===
+Q: What degree did I graduate with? | gold: Business Administration
+windows: 24 (turns: 550)
+  window 1/24: +10 promoted, 8 rejected

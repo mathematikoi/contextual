@@ -192,7 +192,8 @@ async function judge(gold: string, candidateAnswer: string): Promise<{ verdict: 
   const out = await llm(
     `Gold answer: ${JSON.stringify(gold)}\nCandidate answer: ${JSON.stringify(candidateAnswer)}\n` +
       `Does the candidate answer convey the same fact(s) as the gold? Reply JSON ONLY: {"verdict": "hit" | "partial" | "miss", "why": "<max 15 words>"}`,
-    16384
+    16384,
+    "high"
   );
   const m = out.match(/\{[\s\S]*\}/);
   if (!m) return { verdict: "unjudgeable", why: out.slice(0, 60) };
@@ -317,7 +318,8 @@ for (const [ri, rec] of chosen.entries()) {
   const memoryCtxIsland = facts.length ? factLines : "(memory contains nothing applicable)";
   const memoryAnswer = await llm(
     `You are answering from MEMORY ONLY — a compact knowledge base distilled from a prior conversation. From these statements:\n<memory>\n${memoryCtxIsland}\n</memory>\nQuestion: ${rec.question}\nAnswer in one short sentence grounded in the memory. If the memory does not contain the answer, reply exactly: I don't have that in memory.`,
-    16384
+    16384,
+    "high"
   );
   const mv = await judge(goldOf(rec), memoryAnswer);
 
@@ -333,19 +335,21 @@ for (const [ri, rec] of chosen.entries()) {
     const terms = expandQueryTerms(rec.question, facts as never as { s: string; p: string; o: string }[]);
     const retrieved = retrieveSessions(rec, terms, 60_000);
     hybridAnswer = await llm(
-      `You are answering with two sources, in priority order.
-<ledger-current> structured memory, current truth:
+      `Answer the question from the sources below.
+CRITICAL: the SESSIONS are the ground truth of what happened. The ledger is structured guidance — use it to resolve which version of a fact is CURRENT (ledger-current beats ledger-history), and NEVER conclude something does not exist merely because the ledger lacks it.
+<ledger-current> structured memory (current truth, receipts attached):
 ${facts.length ? renderFacts(facts) : "(nothing applicable)"}
 </ledger-current>
-<ledger-history> superseded/retired statements — true only as of their time; when current memory supersedes one of these, the CURRENT one wins:
+<ledger-history> superseded/retired statements — true only as of their time; a current fact beats these:
 ${deadFacts.length ? deadFacts.map((f: any) => `- ${f.s} ${f.p} ${f.o} (superseded/retired)`).join("\n") : "(none)"}
 </ledger-history>
-<retrieved-sessions> raw transcript slices selected for this question:
+<retrieved-sessions> raw transcript slices selected for this question — read carefully; the answer is often here:
 ${retrieved || "(no sessions matched the question terms)"}
 </retrieved-sessions>
 Question: ${rec.question}
-Answer in one short sentence. Resolve recency via the ledger's current-vs-history when present; otherwise use the sessions.`,
-      16384
+Answer in one short sentence. Prefer the ledger's current-vs-history resolution when present; otherwise answer from the sessions.`,
+      16384,
+      "high"
     );
     hv = await judge(goldOf(rec), hybridAnswer);
     console.log(`hybrid:    [${hv.verdict}] ${hybridAnswer.slice(0, 100)}`);
@@ -353,7 +357,8 @@ Answer in one short sentence. Resolve recency via the ledger's current-vs-histor
 
   const transcriptAnswer = MAX_WINDOWS < 999999 ? "(skipped in capped dry-run)" : await llm(
     `Answer the question from the transcript below, in one short sentence.\nQuestion: ${rec.question}\n\n<transcript>\n${transcriptText.slice(-900_000)}\n</transcript>`,
-    16384
+    16384,
+    "high"
   );
   const tv = await judge(goldOf(rec), transcriptAnswer);
 
@@ -383,6 +388,10 @@ Answer in one short sentence. Resolve recency via the ledger's current-vs-histor
     transcriptVerdict: tv.verdict,
   });
   writeFileSync(`bench/replay-results-${TAG}.json`, JSON.stringify(results, null, 2));
+    try {
+      mkdirSync("bench/replay-kbs", { recursive: true });
+      await kb.save(`bench/replay-kbs/${TAG}-${rec.question_id}`);
+    } catch {}
 }
 
 // summary

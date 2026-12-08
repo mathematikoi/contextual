@@ -1,0 +1,26 @@
+[
+  {
+    "question_id": "0a995998",
+    "question_type": "multi-session",
+    "question": "How many items of clothing do I need to pick up or return from a store?",
+    "gold": 3,
+    "extraction": {
+      "windows": 24,
+      "candidates": 239,
+      "promoted": 188,
+      "valueUpdated": 1,
+      "duplicate": 0,
+      "rejected": 50,
+      "reasons": {
+        "unparseable": 50
+      },
+      "canonicalFacts": 188
+    },
+    "memoryAnswer": "One — you need to pick up the exchanged boots from Zara.",
+    "memoryVerdict": "miss",
+    "hybridAnswer": "Two items: your navy blazer from the dry cleaner and the exchanged boots from Zara.",
+    "hybridVerdict": "miss",
+    "transcriptAnswer": "You have two items to pick up: your new pair of exchanged boots from Zara and your navy blue blazer from the dry cleaner.",
+    "transcriptVerdict": "miss"
+  }
+]

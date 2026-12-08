@@ -1,0 +1,28 @@
+[
+  {
+    "question_id": "6a1eabeb",
+    "question_type": "knowledge-update",
+    "question": "What was my personal best time in the charity 5K run?",
+    "gold": "25 minutes and 50 seconds (or 25:50)",
+    "extraction": {
+      "windows": 23,
+      "candidates": 279,
+      "promoted": 195,
+      "valueUpdated": 0,
+      "duplicate": 1,
+      "rejected": 83,
+      "reasons": {
+        "unparseable": 80,
+        "low-confidence": 1,
+        "origin-not-found": 2
+      },
+      "canonicalFacts": 195
+    },
+    "memoryAnswer": "I don't have that in memory.",
+    "memoryVerdict": "miss",
+    "hybridAnswer": "Your personal best time in the charity 5K run isn't recorded in my memory — I only have details of your marathon goal (improving on a 4h15m finish), not any specific 5K race time.",
+    "hybridVerdict": "miss",
+    "transcriptAnswer": "Your personal best time in the charity 5K run was 27:12.",
+    "transcriptVerdict": "miss"
+  }
+]

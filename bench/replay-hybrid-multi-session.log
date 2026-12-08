@@ -6,3 +6,23 @@ types in run: multi-session
 Q: How many items of clothing do I need to pick up or return from a store? | gold: 3
 windows: 24 (turns: 484)
   window 1/24: +0 promoted, 0 rejected
+  window 4/24: +6 promoted, 2 rejected
+  window 7/24: +5 promoted, 2 rejected
+  window 10/24: +14 promoted, 3 rejected
+  window 13/24: +14 promoted, 2 rejected
+  window 16/24: +4 promoted, 2 rejected
+  window 19/24: +5 promoted, 1 rejected
+  window 22/24: +6 promoted, 1 rejected
+  window 24/24: +1 promoted, 0 rejected
+canonical facts: 188
+hybrid:    [miss] Two items: your navy blazer from the dry cleaner and the exchanged boots from Zara.
+memory:    [miss] One — you need to pick up the exchanged boots from Zara.
+transcript:[miss] You have two items to pick up: your new pair of exchanged boots from Zara and your navy blue blazer 
+
+==== summary ====
+type | n | memory verdicts | transcript verdicts
+multi-session | 1 | {"miss":1} | {"miss":1}
+
+aggregates: questions=1 | ledger-only=0 | HYBRID=0 | transcript=0
+extraction: 239 candidates -> 188 promoted, 50 rejected, 188 canonical facts total
+artifact: bench/replay-results-hybrid-multi-session.json
