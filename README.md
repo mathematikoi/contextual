@@ -14,6 +14,11 @@ ctx knowledge                   # what memory holds, each fact citing its turn
 ctx why <subject>               # the receipts, narrated
 ctx validate <session.jsonl>    # five audit arms incl. SHACL contract
 ctx studio                      # visual graph editor
+
+# without leaving pi (registered by the extension)
+/why <subject>     # receipts overlay, Tab-completes live subjects
+/memory [--as-of]  # the knowledge view, in place
+/studio            # spawns the graph editor
 ```
 
 Requires a configured model provider (extraction uses the session model).

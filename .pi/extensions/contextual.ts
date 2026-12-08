@@ -4,9 +4,15 @@
  *   - tools: memory.assert / memory.query / memory.supersede (agent-authored writes)
  *   - session_before_compact: KB-grounded compaction summary + details
  *   - before_agent_start: rehydrate what-we-know once per session
+ *   - commands: /why /memory /studio (overlay surfaces; they shell the
+ *     dist CLI, so in-TUI views are byte-identical to the terminal ones)
  * Build the package first: npm run build (imports resolve to dist/).
  */
-import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionCommandContext, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { DynamicBorder, getMarkdownTheme } from "@earendil-works/pi-coding-agent";
+import { Container, Markdown, matchesKey, Text } from "@earendil-works/pi-tui";
+import { execFile } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { Type } from "typebox";
 import { join } from "node:path";
 import { MemStore } from "../../dist/store.js";
@@ -278,5 +284,136 @@ export default function (pi: ExtensionAPI) {
 
   pi.on("session_shutdown", async (_event, ctx) => {
     if (kb) await persist(ctx);
+  });
+
+
+  // ---- slash-command surfaces (/why /memory /studio) ------------------------
+  // All three shell out to the dist CLI and render its exact output in a
+  // monospace overlay: one rendering path for terminal and TUI, zero drift.
+  const cliPath = fileURLToPath(new URL("../../dist/cli.js", import.meta.url));
+
+  const runCtx = (args: string): Promise<string> =>
+    new Promise((resolve, reject) => {
+      execFile(
+        process.execPath,
+        [cliPath, ...args.split(/\s+/).filter(Boolean)],
+        { cwd: process.cwd(), timeout: 20000, maxBuffer: 8 * 1024 * 1024 },
+        (err, stdout, stderr) => {
+          const out = (stdout || "").trim() || (stderr || "").trim();
+          if (err && !out) reject(err);
+          else resolve(out);
+        },
+      );
+    });
+
+  const showOverlay = async (title: string, text: string, ctx: ExtensionCommandContext) => {
+    const md = "```\n" + (text || "(empty)") + "\n```";
+    if (ctx.mode === "tui") {
+      await ctx.ui.custom((_tui, theme, _kb, done) => {
+        const container = new Container();
+        const border = new DynamicBorder((s: string) => theme.fg("accent", s));
+        container.addChild(border);
+        container.addChild(new Text(theme.fg("accent", theme.bold(title)), 1, 0));
+        container.addChild(new Markdown(md, 1, 1, getMarkdownTheme()));
+        container.addChild(new Text(theme.fg("dim", "Enter or Esc to close"), 1, 0));
+        container.addChild(border);
+        return {
+          render: (width: number) => container.render(width),
+          invalidate: () => container.invalidate(),
+          handleInput: (data: string) => {
+            if (matchesKey(data, "enter") || matchesKey(data, "escape")) done(undefined);
+          },
+        };
+      });
+    } else if (ctx.hasUI) {
+      ctx.ui.notify(md.slice(0, 3800), "info");
+    } else {
+      process.stdout.write(text + "\n");
+    }
+  };
+
+  let subjectCache: string[] | null = null;
+  const knownSubjects = async (): Promise<string[]> => {
+    if (subjectCache) return subjectCache;
+    try {
+      const out = await runCtx("knowledge");
+      subjectCache = [
+        ...new Set(
+          out
+            .split("\n")
+            .map((l) => l.trim().split(/\s+/)[0])
+            .filter((s) => s && s.startsWith("ex:")),
+        ),
+      ];
+    } catch {
+      subjectCache = [];
+    }
+    return subjectCache;
+  };
+
+  pi.registerCommand("why", {
+    description: "Receipts for a memory subject — ctx why, without leaving pi",
+    getArgumentCompletions: async (prefix: string) => {
+      const items = (await knownSubjects()).filter((s) => s.startsWith(prefix));
+      return items.length ? items.map((v) => ({ value: v, label: v })) : null;
+    },
+    handler: async (args, ctx) => {
+      const raw = args.trim();
+      if (!raw) {
+        const hint = (await knownSubjects()).slice(0, 8).join("  ");
+        if (ctx.hasUI)
+          ctx.ui.notify(
+            `Usage: /why <subject>${hint ? " — e.g. " + hint : " (memory is empty)"}`,
+            "warning",
+          );
+        return;
+      }
+      const subject = raw.includes(":") ? raw : "ex:" + raw;
+      const out = await runCtx(`why ${subject}`);
+      await showOverlay(`Why ${subject} — receipts`, out, ctx);
+    },
+  });
+
+  pi.registerCommand("memory", {
+    description: "What the memory holds (--as-of <iso> time-travels)",
+    handler: async (args, ctx) => {
+      const out = await runCtx(`knowledge ${args.trim()}`.trim());
+      await showOverlay("Memory — what we know", out, ctx);
+    },
+  });
+
+  pi.registerCommand("studio", {
+    description: "Open the contextual graph editor (spawns ctx studio)",
+    handler: async (args, ctx) => {
+      const port = /^\s*(\d+)\s*$/.test(args) ? args.trim() : "4567";
+      const url = `http://localhost:${port}`;
+      const up = async () => {
+        try {
+          const res = await fetch(`${url}/`, { signal: AbortSignal.timeout(1500) });
+          return res.status < 500;
+        } catch {
+          return false;
+        }
+      };
+      if (!(await up())) {
+        const child = execFile(
+          process.execPath,
+          [cliPath, "studio", "--port", port],
+          { cwd: process.cwd(), detached: true, stdio: "ignore" },
+          () => {},
+        );
+        child.unref();
+        await new Promise((r) => setTimeout(r, 1200));
+      }
+      const ok = await up();
+      if (ctx.hasUI)
+        ctx.ui.notify(
+          ok
+            ? `Studio running at ${url} (stop with: pkill -f "cli.js studio")`
+            : `Studio failed to start on port ${port}`,
+          ok ? "info" : "error",
+        );
+      else process.stdout.write(ok ? `Studio running at ${url}\n` : `Studio failed on port ${port}\n`);
+    },
   });
 }

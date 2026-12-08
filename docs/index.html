@@ -73,7 +73,12 @@ CONTEXTUAL_EXTRACT=on pi
 <span class="c"># or use the CLI while it's running</span>
 ctx why &lt;subject&gt;      <span class="c"># receipts, narrated</span>
 ctx knowledge         <span class="c"># what the memory currently holds</span>
-ctx studio            <span class="c"># visual graph editor</span></pre>
+ctx studio            <span class="c"># visual graph editor</span>
+
+<span class="c"># or without leaving pi at all:</span>
+/why &lt;subject&gt;       <span class="c"># receipts overlay, Tab-completes</span>
+/memory              <span class="c"># the knowledge view, in place</span>
+/studio              <span class="c"># spawns the graph editor</span></pre>
 </div></section>
 
 <section><div class="wrap">
@@ -135,6 +140,7 @@ user: <span class="k">"i am 17 years old"</span></pre>
     <div class="card"><h4>ctx validate &lt;sessions…&gt;</h4><p>five audit arms: dangling provenance, ontology contradictions, stale-leak, cycles, SHACL contract</p></div>
     <div class="card"><h4>ctx compact &lt;session&gt;</h4><p>KB-grounded compaction next to pi's default — every surviving fact cited, supersession proven, machine-checkable</p></div>
     <div class="card"><h4>ctx studio</h4><p>a local visual graph editor over the whole ledger; every edit goes through the same receipt-ed write path</p></div>
+    <div class="card"><h4>/why · /memory · /studio</h4><p>in-harness commands: receipts and the knowledge view as overlays right inside pi, plus one keystroke to the editor — same rendering path as the CLI</p></div>
   </div>
 </div></section>
 
