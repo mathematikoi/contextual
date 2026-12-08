@@ -9,7 +9,8 @@
     "start": "node dist/cli.js",
     "acceptance": "tsx scripts/acceptance.ts",
     "demo": "tsx src/cli.ts compact fixtures/session.jsonl",
-    "bench": "tsx scripts/bench.ts"
+    "bench": "tsx scripts/bench.ts",
+    "prepare": "npm run build"
   },
   "keywords": [
     "llm",
