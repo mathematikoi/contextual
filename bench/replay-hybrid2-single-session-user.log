@@ -6,3 +6,23 @@ types in run: single-session-user
 Q: What degree did I graduate with? | gold: Business Administration
 windows: 24 (turns: 550)
   window 1/24: +10 promoted, 8 rejected
+  window 4/24: +0 promoted, 1 rejected
+  window 7/24: +5 promoted, 2 rejected
+  window 10/24: +14 promoted, 2 rejected
+  window 13/24: +5 promoted, 0 rejected
+  window 16/24: +4 promoted, 0 rejected
+  window 19/24: +24 promoted, 0 rejected
+  window 22/24: +20 promoted, 2 rejected
+  window 24/24: +10 promoted, 0 rejected
+canonical facts: 237
+hybrid:    [hit] You graduated with a degree in Business Administration.
+memory:    [hit] Based on my memory, you have a business administration degree.
+transcript:[hit] You graduated with a degree in Business Administration.
+
+==== summary ====
+type | n | memory verdicts | transcript verdicts
+single-session-user | 1 | {"hit":1} | {"hit":1}
+
+aggregates: questions=1 | ledger-only=1 | HYBRID=1 | transcript=1
+extraction: 274 candidates -> 237 promoted, 36 rejected, 237 canonical facts total
+artifact: bench/replay-results-hybrid2-single-session-user.json

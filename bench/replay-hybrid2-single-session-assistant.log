@@ -6,3 +6,23 @@ types in run: single-session-assistant
 Q: I'm checking our previous chat about the shift rotation sheet for GM social media agents. Can you remind me what was the rotation for Admon on a Sunday? | gold: Admon was assigned to the 8 am - 4 pm (Day Shift) on Sundays.
 windows: 24 (turns: 550)
   window 1/24: +0 promoted, 0 rejected
+  window 4/24: +5 promoted, 1 rejected
+  window 7/24: +7 promoted, 5 rejected
+  window 10/24: +5 promoted, 1 rejected
+  window 13/24: +9 promoted, 0 rejected
+  window 16/24: +0 promoted, 0 rejected
+  window 19/24: +13 promoted, 2 rejected
+  window 22/24: +0 promoted, 0 rejected
+  window 24/24: +7 promoted, 2 rejected
+canonical facts: 149
+hybrid:    [hit] On Sunday, Admon was scheduled for the 8 am–4 pm Day Shift.
+memory:    [miss] I don't have that in memory.
+transcript:[hit] Looking at the previous conversation, the final shift rotation sheet (with agent names, Sunday–Satur
+
+==== summary ====
+type | n | memory verdicts | transcript verdicts
+single-session-assistant | 1 | {"miss":1} | {"hit":1}
+
+aggregates: questions=1 | ledger-only=0 | HYBRID=1 | transcript=1
+extraction: 183 candidates -> 149 promoted, 33 rejected, 149 canonical facts total
+artifact: bench/replay-results-hybrid2-single-session-assistant.json
