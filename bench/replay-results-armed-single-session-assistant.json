@@ -1,0 +1,26 @@
+[
+  {
+    "question_id": "7161e7e2",
+    "question_type": "single-session-assistant",
+    "question": "I'm checking our previous chat about the shift rotation sheet for GM social media agents. Can you remind me what was the rotation for Admon on a Sunday?",
+    "gold": "Admon was assigned to the 8 am - 4 pm (Day Shift) on Sundays.",
+    "extraction": {
+      "windows": 24,
+      "candidates": 193,
+      "promoted": 147,
+      "valueUpdated": 0,
+      "duplicate": 0,
+      "rejected": 46,
+      "reasons": {
+        "unparseable": 38,
+        "low-confidence": 7,
+        "type-conflict": 1
+      },
+      "canonicalFacts": 147
+    },
+    "memoryAnswer": "I don't have that in memory.",
+    "memoryVerdict": "miss",
+    "transcriptAnswer": "According to the shift rotation sheet, Admon was assigned the day shift (8 am – 4 pm) on Sunday.",
+    "transcriptVerdict": "hit"
+  }
+]

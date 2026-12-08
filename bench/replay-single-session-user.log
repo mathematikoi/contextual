@@ -5,3 +5,24 @@ types in run: single-session-user
 === [1/1] e47becba (single-session-user) ===
 Q: What degree did I graduate with? | gold: Business Administration
 windows: 24 (turns: 550)
+  window 1/24: +10 promoted, 11 rejected
+  window 4/24: +1 promoted, 1 rejected
+  window 7/24: +1 promoted, 0 rejected
+  llm: empty content (finish=length), doubling budget to 32768
+  window 10/24: +14 promoted, 1 rejected
+  window 13/24: +7 promoted, 0 rejected
+  window 16/24: +6 promoted, 1 rejected
+  window 19/24: +22 promoted, 4 rejected
+  window 22/24: +12 promoted, 2 rejected
+  window 24/24: +8 promoted, 3 rejected
+canonical facts: 249
+memory:    [hit] You graduated with a Business Administration degree.
+transcript:[hit] You graduated with a degree in Business Administration.
+
+==== summary ====
+type | n | memory verdicts | transcript verdicts
+single-session-user | 1 | {"hit":1} | {"hit":1}
+
+aggregates: questions=1 memory answered well=1 transcript answered well=1
+extraction: 292 candidates -> 249 promoted, 41 rejected, 249 canonical facts total
+artifact: bench/replay-results-armed-single-session-user.json

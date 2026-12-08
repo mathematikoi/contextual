@@ -1,0 +1,25 @@
+[
+  {
+    "question_id": "e47becba",
+    "question_type": "single-session-user",
+    "question": "What degree did I graduate with?",
+    "gold": "Business Administration",
+    "extraction": {
+      "windows": 24,
+      "candidates": 292,
+      "promoted": 249,
+      "valueUpdated": 1,
+      "duplicate": 1,
+      "rejected": 41,
+      "reasons": {
+        "unparseable": 39,
+        "low-confidence": 2
+      },
+      "canonicalFacts": 249
+    },
+    "memoryAnswer": "You graduated with a Business Administration degree.",
+    "memoryVerdict": "hit",
+    "transcriptAnswer": "You graduated with a degree in Business Administration.",
+    "transcriptVerdict": "hit"
+  }
+]

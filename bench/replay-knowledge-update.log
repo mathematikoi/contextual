@@ -6,3 +6,22 @@ types in run: knowledge-update
 Q: What was my personal best time in the charity 5K run? | gold: 25 minutes and 50 seconds (or 25:50)
 windows: 23 (turns: 413)
   window 1/23: +14 promoted, 1 rejected
+  window 4/23: +6 promoted, 5 rejected
+  window 7/23: +3 promoted, 6 rejected
+  window 10/23: +11 promoted, 4 rejected
+  window 13/23: +6 promoted, 5 rejected
+  window 16/23: +12 promoted, 4 rejected
+  window 19/23: +9 promoted, 2 rejected
+  window 22/23: +22 promoted, 1 rejected
+  window 23/23: +3 promoted, 3 rejected
+canonical facts: 180
+memory:    [miss] I don't have that in memory.
+transcript:[hit] Your personal best time in the charity 5K run was 25:50, which you mentioned hoping to beat in your 
+
+==== summary ====
+type | n | memory verdicts | transcript verdicts
+knowledge-update | 1 | {"miss":1} | {"hit":1}
+
+aggregates: questions=1 memory answered well=0 transcript answered well=1
+extraction: 268 candidates -> 180 promoted, 88 rejected, 180 canonical facts total
+artifact: bench/replay-results-armed-knowledge-update.json

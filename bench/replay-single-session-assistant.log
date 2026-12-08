@@ -7,3 +7,21 @@ Q: I'm checking our previous chat about the shift rotation sheet for GM social m
 windows: 24 (turns: 550)
   window 1/24: +5 promoted, 2 rejected
   window 4/24: +4 promoted, 1 rejected
+  window 7/24: +12 promoted, 2 rejected
+  window 10/24: +9 promoted, 1 rejected
+  window 13/24: +9 promoted, 1 rejected
+  window 16/24: +1 promoted, 1 rejected
+  window 19/24: +14 promoted, 0 rejected
+  window 22/24: +0 promoted, 0 rejected
+  window 24/24: +8 promoted, 5 rejected
+canonical facts: 147
+memory:    [miss] I don't have that in memory.
+transcript:[hit] According to the shift rotation sheet, Admon was assigned the day shift (8 am – 4 pm) on Sunday.
+
+==== summary ====
+type | n | memory verdicts | transcript verdicts
+single-session-assistant | 1 | {"miss":1} | {"hit":1}
+
+aggregates: questions=1 memory answered well=0 transcript answered well=1
+extraction: 193 candidates -> 147 promoted, 46 rejected, 147 canonical facts total
+artifact: bench/replay-results-armed-single-session-assistant.json

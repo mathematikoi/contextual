@@ -5,3 +5,23 @@ types in run: multi-session
 === [1/1] 0a995998 (multi-session) ===
 Q: How many items of clothing do I need to pick up or return from a store? | gold: 3
 windows: 24 (turns: 484)
+  window 1/24: +10 promoted, 10 rejected
+  window 4/24: +8 promoted, 2 rejected
+  window 7/24: +13 promoted, 0 rejected
+  window 10/24: +14 promoted, 0 rejected
+  window 13/24: +11 promoted, 4 rejected
+  window 16/24: +1 promoted, 0 rejected
+  window 19/24: +6 promoted, 1 rejected
+  window 22/24: +6 promoted, 1 rejected
+  window 24/24: +1 promoted, 1 rejected
+canonical facts: 228
+memory:    [miss] Based on memory, you have two pickups: a navy blazer at the dry cleaner and a boot exchange at Zara.
+transcript:[miss] You have two items to pick up — your navy blue blazer from the dry cleaner and the exchanged new pai
+
+==== summary ====
+type | n | memory verdicts | transcript verdicts
+multi-session | 1 | {"miss":1} | {"miss":1}
+
+aggregates: questions=1 memory answered well=0 transcript answered well=0
+extraction: 281 candidates -> 228 promoted, 53 rejected, 228 canonical facts total
+artifact: bench/replay-results-armed-multi-session.json
