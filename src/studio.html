@@ -4,36 +4,66 @@
 <meta charset="utf-8" />
 <title>contextual studio</title>
 <style>
-  :root { color-scheme: dark; --live: #7aa2f7; --stale: #3b4261; --lit: #b8ce5a; --sel: #e0af68; }
+  :root { color-scheme: dark; --live: #7aa2f7; --stale: #414862; --lit: #b8ce5a; --sel: #e0af68; --bg: #101014; --panel: #16161e; --line: #292e42; --dim: #565f89; --fg: #c0caf5; }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; background: #101014; color: #c0caf5; overflow: hidden; }
-  #graph { position: absolute; inset: 0; }
-  #panel { position: absolute; top: 0; right: 0; width: 370px; height: 100%; overflow-y: auto; background: #16161e; border-left: 1px solid #292e42; padding: 14px; }
-  #status { position: absolute; top: 10px; left: 12px; color: #565f89; pointer-events: none; }
+  html, body { height: 100%; }
+  body { margin: 0; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--bg); color: var(--fg); overflow: hidden; }
+  #graph { position: absolute; inset: 0; cursor: grab; }
+  #graph.pointer { cursor: pointer; }
+  #graph.panning { cursor: grabbing; }
+
+  #toolbar { position: absolute; top: 10px; left: 12px; display: flex; gap: 6px; align-items: center; background: rgba(22,22,30,.88); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; backdrop-filter: blur(4px); max-width: calc(100% - 24px); flex-wrap: wrap; }
+  #q { width: 218px; background: #1f2335; border: 1px solid var(--line); color: var(--fg); font: inherit; padding: 4px 8px; border-radius: 5px; outline: none; }
+  #q:focus { border-color: var(--live); }
+  #q::placeholder { color: var(--dim); }
+  .tb { background: #1a1a24; border: 1px solid var(--line); color: var(--fg); font: inherit; font-size: 12px; padding: 4px 9px; cursor: pointer; border-radius: 5px; white-space: nowrap; }
+  .tb:hover { border-color: var(--live); color: #fff; }
+  .tb[aria-pressed="true"] { border-color: var(--sel); color: var(--sel); }
+
+  #stats { position: absolute; bottom: 10px; left: 12px; color: var(--dim); background: rgba(16,16,20,.78); padding: 3px 10px; border-radius: 6px; border: 1px solid var(--line); pointer-events: none; }
+  #readout { position: absolute; bottom: 32px; left: 12px; color: var(--fg); background: rgba(16,16,20,.78); padding: 3px 10px; border-radius: 6px; border: 1px solid var(--line); max-width: calc(100% - 410px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+  #toast { position: absolute; bottom: 58px; left: 14px; color: var(--lit); background: rgba(16,16,20,.78); padding: 3px 10px; border-radius: 6px; border: 1px solid var(--line); pointer-events: none; }
+
+  #panel { position: absolute; top: 0; right: 0; width: 384px; max-width: 92vw; height: 100%; overflow-y: auto; background: var(--panel); border-left: 1px solid var(--line); padding: 14px; transition: margin-right .18s ease, opacity .18s ease; }
+  body.nopanel #panel { margin-right: -400px; opacity: 0; pointer-events: none; }
+  #code { position: absolute; top: 10px; right: 396px; z-index: 3; }
+  body.nopanel #code { right: 12px; }
   h3 { margin: 0 0 8px; color: var(--sel); font-size: 13px; word-break: break-all; }
   .kv { margin: 2px 0; color: #9aa5ce; word-break: break-all; }
-  .kv b { color: #c0caf5; font-weight: normal; }
-  button { background: #24283b; border: 1px solid #3b4261; color: #c0caf5; font: inherit; padding: 4px 10px; cursor: pointer; border-radius: 4px; margin: 3px 4px 3px 0; }
-  button:hover { border-color: var(--live); color: #fff; }
-  button.danger:hover { border-color: #f7768e; color: #f7768e; }
-  input { width: 100%; background: #1f2335; border: 1px solid #3b4261; color: #c0caf5; font: inherit; padding: 5px 7px; border-radius: 4px; margin: 3px 0; }
-  input[type="checkbox"] { width: auto; }
-  label { color: #565f89; display: block; margin-top: 8px; }
-  .hint { color: #565f89; margin-top: 12px; }
-  hr { border: none; border-top: 1px solid #292e42; margin: 14px 0; }
-  #toast { position: absolute; bottom: 12px; left: 12px; color: var(--lit); pointer-events: none; }
-  .pill { color: #565f89; }
-  .pill .live { color: var(--lit); }
+  .kv b { color: var(--fg); font-weight: normal; }
+  button.act { background: #24283b; border: 1px solid #3b4261; color: var(--fg); font: inherit; padding: 4px 10px; cursor: pointer; border-radius: 4px; margin: 3px 4px 3px 0; }
+  button.act:hover { border-color: var(--live); color: #fff; }
+  button.act.danger:hover { border-color: #f7768e; color: #f7768e; }
+  input { width: 100%; background: #1f2335; border: 1px solid #3b4261; color: var(--fg); font: inherit; padding: 5px 7px; border-radius: 4px; margin: 3px 0; outline: none; }
+  input:focus { border-color: var(--live); }
+  label { color: var(--dim); display: block; margin-top: 8px; }
+  .hint { color: var(--dim); margin-top: 12px; }
+  hr { border: none; border-top: 1px solid var(--line); margin: 14px 0; }
+  .pill { color: var(--dim); }
   a.edge-link { color: var(--live); cursor: pointer; text-decoration: underline; }
 </style>
 </head>
 <body>
 <canvas id="graph"></canvas>
-<div id="status"></div>
+
+<div id="toolbar">
+  <input id="q" placeholder="search subjects…  (/ focus, ↵ jump)" />
+  <button class="tb" id="bfit" title="f — fit everything in view">fit ⤢</button>
+  <button class="tb" id="bzin" title="+ — zoom in">+</button>
+  <button class="tb" id="bzout" title="− — zoom out">−</button>
+  <button class="tb" id="bheat" title="re-shake the layout">⟳</button>
+  <button class="tb" id="bhist" title="h — show retired &amp; superseded" aria-pressed="false">history</button>
+  <button class="tb" id="bpanel" title="p — toggle panel" aria-pressed="true">⌄ panel</button>
+</div>
+
+<button class="tb" id="code" title="p — toggle panel">»</button>
+<div id="stats"></div>
+<div id="readout"></div>
 <div id="toast"></div>
+
 <div id="panel">
   <h3>contextual studio</h3>
-  <div class="kv">click a node or edge for provenance &amp; edits</div>
+  <div class="kv">drag empty space to pan · wheel to zoom · drag nodes to arrange · double-click to focus · click anything for receipts &amp; edits</div>
   <hr />
   <label>s — subject</label>
   <input id="ns" placeholder="ex:user" />
@@ -43,41 +73,54 @@
   <input id="no" placeholder="lives in Morocco" />
   <label>confidence (0..1)</label>
   <input id="nc" type="number" min="0" max="1" step="0.1" value="1" />
-  <button id="add">assert</button>
+  <button class="act" id="add">assert</button>
   <hr />
   <label>supersede — by replaces dead (entity IRIs)</label>
   <input id="sby" placeholder="by — the surviving thing" />
   <input id="sdead" placeholder="dead — the thing now dead" />
-  <button id="sup">tombstone</button>
+  <button class="act" id="sup">tombstone</button>
   <hr />
-  <label><input id="showstale" type="checkbox" /> show retired &amp; superseded (history)</label>
   <div class="hint">every write goes through the store's own assert / retire / supersede — provenance stamped ctx−studio, append-only, nothing is ever deleted.</div>
   <hr />
   <div id="selbox"><h3>nothing selected</h3><div class="kv">click a node or edge for provenance &amp; edits</div></div>
 </div>
+
 <script>
 "use strict";
 const canvas = document.getElementById("graph");
 const ctx = canvas.getContext("2d");
 const toastEl = document.getElementById("toast");
+const statsEl = document.getElementById("stats");
+const readoutEl = document.getElementById("readout");
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const toast = (m) => { toastEl.textContent = m; setTimeout(() => (toastEl.textContent = ""), 3500); };
-const size = () => {
+
+// ---- camera: world → screen is s = w·k + t. The graph lives in unbounded world
+// coordinates, so it can never be cropped: fit/pan/zoom bind any content
+// size to the viewport, and the panel is a camera offset, not a clipping edge.
+const cam = { tx: 0, ty: 0, k: 1 };
+const w2s = (p) => ({ x: p.x * cam.k + cam.tx, y: p.y * cam.k + cam.ty });
+
+function size() {
   canvas.width = canvas.clientWidth * devicePixelRatio;
   canvas.height = canvas.clientHeight * devicePixelRatio;
   ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
-};
-addEventListener("resize", () => { size(); if (!raf) draw(); }); size();
+  if (!raf) draw();
+}
 
-// graph model: src/studio.ts /api/graph → facts (shrunk prefixed terms; literal values are bare text)
-let facts = [];   // { id, s, p, o, status, entryIds, ... }
-let nodes = [];   // { t, lit, x, y, vx, vy }
-let edges = [];   // { fact, a, b } node indices
-let sel = null;   // { kind: "node", t } | { kind: "edge", id }
+// ---- state
+let facts = [];   // { id, s, p, o, status, entryIds, assertedAt, confidence, model, rationale }
+let nodes = [];   // { t, lit, deg, allStale, x, y, vx, vy }
+let edges = [];   // { fact, a, b }   (a,b are indices into nodes)
+let sel = null;   // { kind:"node", t } | { kind:"edge", id }
+let hover = null;
 let showStale = false;
-// physics coordinates live in the VISIBLE area only — the side panel overlays the
-// rightmost PANEL pixels, so nodes must never be clamped or pulled under it.
-const PANEL = 370, PAD = 40;
-const W = () => Math.max(320, canvas.clientWidth - PANEL), H = () => canvas.clientHeight;
+let panelOpen = true;
+let flash = null; // { t, born } search/center ring
+const PANEL = 384;
+
+const isLiteral = (t) => !/^[a-z][a-z0-9-]*:/i.test(t) && !t.startsWith("<");
+const byId = (id) => facts.find((f) => f.id === id);
 
 async function api(method, path, body) {
   const r = await fetch(path, method === "GET" ? {} : { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -86,60 +129,66 @@ async function api(method, path, body) {
   return j;
 }
 
-/** A term is a literal if it is not prefixed/IRI — canonical() strips the quotes. */
-const isLiteral = (t) => !/^[a-z][a-z0-9-]*:/i.test(t) && !t.startsWith("<");
-
-let rest = 130, rep = 120; // edge rest length / repulsion coefficient, rescaled per rebuild
-function buildGraph() {
+// ---- build: degrees, world-space sunflower placement sized by population.
+let rest = 130, rep = 120;
+function buildGraph(fitAfterwards = true) {
   const id2node = new Map();
   const nodeOf = (t) => {
     if (!id2node.has(t)) {
       id2node.set(t, nodes.length);
-      nodes.push({ t, lit: isLiteral(t), x: 0, y: 0, vx: 0, vy: 0 });
+      nodes.push({ t, lit: isLiteral(t), deg: 0, allStale: true, x: 0, y: 0, vx: 0, vy: 0 });
     }
     return id2node.get(t);
   };
   nodes = []; edges = [];
   for (const f of facts) {
     if (f.status !== "live" && !showStale) continue;
-    edges.push({ fact: f, a: nodeOf(f.s), b: nodeOf(f.o) });
+    const a = nodeOf(f.s), b = nodeOf(f.o);
+    edges.push({ fact: f, a, b });
+    nodes[a].deg++; nodes[b].deg++;
+    if (f.status === "live") { nodes[a].allStale = false; nodes[b].allStale = false; }
   }
-  // scale the layout so the cluster FILLS the visible area instead of bunching mid-screen
-  const perNode = Math.max((W() * H()) / Math.max(nodes.length, 1), 110 * 110);
-  rest = Math.min(300, Math.max(110, Math.sqrt(perNode) * 1.05));
-  rep = 0.006 * rest * rest; // pair equilibrium lands near 1.5 × rest
-  // sunflower placement across the whole visible ellipse, not a tight center blob
-  const rx = Math.max(60, (W() - 2 * PAD) / 2), ry = Math.max(60, (H() - 2 * PAD) / 2);
-  nodes.forEach((n, i) => {
+  rest = nodes.length < 60 ? 150 : nodes.length < 250 ? 170 : 200;
+  rep = 0.006 * rest * rest;
+  const R = 60 + 26 * Math.sqrt(nodes.length);
+  nodes.forEach((nd, i) => {
     const r = Math.sqrt((i + 0.6) / Math.max(nodes.length, 1));
     const a = i * 2.399964; // golden angle
-    n.x = W() / 2 + r * rx * Math.cos(a);
-    n.y = H() / 2 + r * ry * Math.sin(a);
+    nd.x = R * r * Math.cos(a);
+    nd.y = R * r * Math.sin(a);
   });
+  if (sel) {
+    if (sel.kind === "node" && !nodes.some((n) => n.t === sel.t)) sel = null;
+    if (sel?.kind === "edge" && !edges.some((e) => e.fact.id === sel.id)) sel = null;
+  }
   dragIdx = -1;
-  alpha = 1; // rebuild: full heat, decays from here
+  alpha = 1;
+  fitAfterSettle = fitAfterwards;
   if (!raf) raf = requestAnimationFrame(loop);
+  else draw();
 }
 
 async function load() {
   const g = await api("GET", "/api/graph");
   facts = g.facts;
   const live = facts.filter((f) => f.status === "live").length;
-  document.getElementById("status").textContent = `kbsha:${g.kbSha256} · ${live} live · ${facts.length - live} stale`;
+  statsEl.textContent = `kbsha:${g.kbSha256} · ${live} live · ${facts.length - live} stale · ${facts.length} facts · ${(cam.k * 100) | 0}%`;
   buildGraph();
   renderSel();
 }
 
-// ---- physics: O(n²) repulsion + edge springs + mild gravity, d3-style alpha cooling.
-// Hot (alpha=1) after every rebuild, decays toward zero, and the RAF loop STOPS
-// once settled — a still graph costs nothing. Selection/resize redraw directly.
-let alpha = 1, raf = null;
+// ---- physics: O(n²) repulsion, edge springs, gentle gravity to the live centroid.
+// Unclamped world space; alpha decays and the RAF loop stops once settled.
+let alpha = 1, raf = null, fitAfterSettle = true;
 function step() {
+  let cx = 0, cy = 0;
+  for (const n of nodes) { cx += n.x; cy += n.y; }
+  cx /= Math.max(nodes.length, 1); cy /= Math.max(nodes.length, 1);
   for (let i = 0; i < nodes.length; i++) {
     for (let j = i + 1; j < nodes.length; j++) {
       const a = nodes[i], b = nodes[j];
       const dx = a.x - b.x, dy = a.y - b.y;
-      const d2 = Math.max(dx * dx + dy * dy, 144); // ≥ 12px: no slingshots on overlap
+      const d2 = Math.max(dx * dx + dy * dy, 144);
       const f = (rep * alpha) / d2;
       a.vx += dx * f; a.vy += dy * f;
       b.vx -= dx * f; b.vy -= dy * f;
@@ -148,121 +197,344 @@ function step() {
   for (const e of edges) {
     const a = nodes[e.a], b = nodes[e.b];
     const dx = b.x - a.x, dy = b.y - a.y;
-    const d = Math.sqrt(dx * dx + dy * dy) || 1;
+    const d = Math.hypot(dx, dy) || 1;
     const f = (d - rest) * 0.008 * alpha;
     a.vx += (dx / d) * f; a.vy += (dy / d) * f;
     b.vx -= (dx / d) * f; b.vy -= (dy / d) * f;
   }
   for (let idx = 0; idx < nodes.length; idx++) {
     const n = nodes[idx];
-    if (idx === dragIdx) { // dragged node is glued to the pointer; neighbors adapt
-      n.x = mouseX; n.y = mouseY; n.vx = 0; n.vy = 0;
-      continue;
-    }
-    n.vx += (W() / 2 - n.x) * 0.0012 * alpha;
-    n.vy += (H() / 2 - n.y) * 0.0014 * alpha;
+    if (idx === dragIdx) { n.x = dragWorld.x; n.y = dragWorld.y; n.vx = 0; n.vy = 0; continue; }
+    n.vx += (cx - n.x) * 0.0012 * alpha;
+    n.vy += (cy - n.y) * 0.0014 * alpha;
     n.vx *= 0.85; n.vy *= 0.85;
-    const vcap = 12; // px per tick, however hot the forces were
+    const vcap = 14;
     n.vx = Math.max(-vcap, Math.min(vcap, n.vx));
     n.vy = Math.max(-vcap, Math.min(vcap, n.vy));
-    n.x = Math.max(PAD, Math.min(W() - PAD, n.x + n.vx));
-    n.y = Math.max(PAD, Math.min(H() - PAD, n.y + n.vy));
+    n.x += n.vx; n.y += n.vy; // world space: no viewport clamping, ever
   }
-  if (dragIdx >= 0) alpha = Math.max(alpha, 0.25); // keep a light simmer while dragging
+  if (dragIdx >= 0) alpha = Math.max(alpha, 0.3);
 }
 
+const nodeR = (n) => 4.5 + Math.min(7.5, 2.1 * Math.sqrt(n.deg));
+
 function draw() {
-  ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight); // full viewport, incl. under the panel
+  ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+  const k = cam.k;
+  const focusT = hover?.kind === "node" ? hover.t : sel?.kind === "node" ? sel.t : null;
+  const edgeLabels = k > 0.8 || edges.length <= 220;
+
+  // edges: directed, status-colored, dimmed unless incident to the focus node
   for (const e of edges) {
     const a = nodes[e.a], b = nodes[e.b];
-    const onEdge = sel?.kind === "edge" && sel.id === e.fact.id;
-    const touchesSel = sel?.kind === "node" && (a.t === sel.t || b.t === sel.t);
+    const onEdge = (sel?.kind === "edge" && sel.id === e.fact.id) || (hover?.kind === "edge" && hover.id === e.fact.id);
+    const incident = focusT && (a.t === focusT || b.t === focusT);
     const stale = e.fact.status !== "live";
-    ctx.strokeStyle = onEdge || touchesSel
-      ? getComputedStyle(document.documentElement).getPropertyValue("--sel").trim()
-      : stale ? varOf("--stale") : varOf("--live");
-    ctx.globalAlpha = stale && !onEdge ? 0.55 : 1;
-    ctx.lineWidth = onEdge || touchesSel ? 2.5 : 1.3;
-    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-    const label = e.fact.p.replace(/^.*:/, "");
-    const midx = (a.x + b.x) / 2, midy = (a.y + b.y) / 2;
-    ctx.font = "11px ui-monospace, Menlo, monospace";
-    ctx.fillStyle = onEdge ? "#e0af68" : stale ? "#414862" : "#9aa5ce";
-    ctx.fillText(label, midx + 3, midy - 4);
-    ctx.globalAlpha = 1;
-  }
-  for (const n of nodes) {
-    const on = sel?.kind === "node" && n.t === sel.t;
-    ctx.beginPath(); ctx.arc(n.x, n.y, on ? 9 : 6, 0, Math.PI * 2);
-    ctx.fillStyle = on ? "#e0af68" : n.lit ? varOf("--lit") : varOf("--live");
+    ctx.strokeStyle = onEdge ? css("--sel") : stale ? css("--stale") : css("--live");
+    ctx.globalAlpha = stale && !onEdge && !incident ? 0.45 : focusT && !incident && !onEdge ? 0.10 : 1;
+    ctx.lineWidth = onEdge ? 2.5 : incident ? 2 : 1.3;
+    const rb = nodeR(b), ra = nodeR(a);
+    const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
+    const ux = dx / d, uy = dy / d;
+    const tx = b.x - ux * (rb + 9), ty = b.y - uy * (rb + 9); // line stops at the arrowhead
+    ctx.beginPath();
+    ctx.moveTo(a.x + ux * (ra + 2), a.y + uy * (ra + 2));
+    ctx.lineTo(tx, ty);
+    ctx.stroke();
+    // arrowhead
+    const s = 9, px = -uy, py = ux;
+    ctx.fillStyle = onEdge ? css("--sel") : stale ? css("--stale") : css("--live");
+    ctx.beginPath();
+    ctx.moveTo(tx + ux * s, ty + uy * s);
+    ctx.lineTo(tx + px * s * 0.45, ty + py * s * 0.45);
+    ctx.lineTo(tx - px * s * 0.45, ty - py * s * 0.45);
+    ctx.closePath();
     ctx.fill();
-    ctx.font = "12px ui-monospace, Menlo, monospace";
-    ctx.fillStyle = on ? "#e0af68" : "#c0caf5";
-    const label = n.t.length > 30 ? n.t.slice(0, 27) + "…" : n.t;
-    const flip = n.x > W() - 150; // labels near the panel edge flip to the left side
-    ctx.textAlign = flip ? "right" : "left";
-    ctx.fillText(label, n.x + (flip ? -11 : 11), n.y + 4);
+    // predicate label
+    if (edgeLabels && (k > 0.75 || onEdge || incident)) {
+      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      ctx.font = `${11 / k}px ui-monospace, Menlo, monospace`;
+      ctx.fillStyle = onEdge ? css("--sel") : stale ? css("--dim") : "#9aa5ce";
+      ctx.globalAlpha = focusT && !incident && !onEdge ? 0.12 : stale ? 0.6 : 1;
+      ctx.fillText(e.fact.p.replace(/^.*:/, ""), mx + 4 / k, my - 5 / k);
+    }
+  }
+
+  // nodes
+  ctx.globalAlpha = 1;
+  for (const n of nodes) {
+    const on = (sel?.kind === "node" && n.t === sel.t) || (hover?.kind === "node" && hover.t === n.t);
+    const r = nodeR(n) * (on ? 1.35 : 1);
+    ctx.beginPath();
+    ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
+    if (n.allStale && showStale && !on) { // fully-historical node: hollow
+      ctx.strokeStyle = css("--stale");
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = on ? css("--sel") : n.lit ? css("--lit") : css("--live");
+      ctx.fill();
+    }
+    if (flash && flash.t === n.t) { // search/center ring, fades in ~1s
+      const age = (performance.now() - flash.born) / 1000;
+      if (age < 1.1) {
+        ctx.strokeStyle = css("--sel");
+        ctx.globalAlpha = 1 - age / 1.1;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, r + 6 + age * 22, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      } else flash = null;
+    }
+  }
+
+  // node labels: screen-constant text, zoom-adaptive length & density.
+  // Focus dimming uses an O(V+E) neighbor set, not per-label rescans.
+  if (k > 0.3) {
+    const fs = 12 / k;
+    const tr = Math.max(10, (30 / k) | 0);
+    ctx.font = `${fs}px ui-monospace, Menlo, monospace`;
+    let nbr = null;
+    if (focusT) {
+      const fi = nodes.findIndex((n) => n.t === focusT);
+      if (fi >= 0) {
+        nbr = new Set([fi]);
+        for (const e of edges) {
+          if (e.a === fi || e.b === fi) { nbr.add(e.a); nbr.add(e.b); }
+        }
+      }
+    }
+    for (let i = 0; i < nodes.length; i++) {
+      if (nbr && !nbr.has(i)) continue;
+      const n = nodes[i];
+      const s = w2s(n);
+      const on = (sel?.kind === "node" && n.t === sel.t) || (hover?.kind === "node" && hover.t === n.t);
+      ctx.fillStyle = on ? css("--sel") : css("--fg");
+      const label = n.t.length > tr ? n.t.slice(0, tr - 1) + "…" : n.t;
+      const flip = s.x > clientW() - 150 - camPanel();
+      ctx.textAlign = flip ? "right" : "left";
+      ctx.fillText(label, n.x + (flip ? -(nodeR(n) + 6) : nodeR(n) + 6), n.y + fs * 0.38);
+    }
     ctx.textAlign = "left";
   }
 }
-const varOf = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+const clientW = () => canvas.clientWidth;
+const camPanel = () => (panelOpen ? PANEL : 0);
 
 function loop() {
   step();
-  alpha += (0.001 - alpha) * 0.03; // settles in ~200 ticks (~3s at 60fps)
+  alpha += (0.001 - alpha) * 0.03;
   draw();
+  if (fitAfterSettle && alpha < 0.05) { fit(); fitAfterSettle = false; }
   raf = alpha < 0.005 ? null : requestAnimationFrame(loop);
 }
 
-// ---- picking
-function dist2(px, py, x, y) { return (px - x) ** 2 + (py - y) ** 2; }
-function distSeg2(px, py, x1, y1, x2, y2) {
-  const dx = x2 - x1, dy = y2 - y1, l2 = dx * dx + dy * dy;
-  const t = l2 ? Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / l2)) : 0;
-  return dist2(px, py, x1 + t * dx, y1 + t * dy);
+// ---- fit: bind the content bbox to the panel-aware viewport
+function fit() {
+  if (!nodes.length) { cam.tx = clientW() / 2; cam.ty = canvas.clientHeight / 2; cam.k = 1; draw(); return; }
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const n of nodes) { x0 = Math.min(x0, n.x); y0 = Math.min(y0, n.y); x1 = Math.max(x1, n.x); y1 = Math.max(y1, n.y); }
+  const padX = 70, padY = 90;
+  const availW = clientW() - camPanel() - 2 * padX;
+  const availH = canvas.clientHeight - 2 * padY;
+  const bw = Math.max(x1 - x0, 40), bh = Math.max(y1 - y0, 40);
+  cam.k = Math.max(0.03, Math.min(2.2, Math.min(availW / bw, availH / bh)));
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  cam.tx = (clientW() - camPanel()) / 2 - cx * cam.k;
+  cam.ty = canvas.clientHeight / 2 - cy * cam.k;
+  refreshCamDependents();
+  if (!raf) draw();
 }
+
+function zoomBy(f, ax, ay) {
+  const wx = (ax - cam.tx) / cam.k, wy = (ay - cam.ty) / cam.k;
+  cam.k = Math.max(0.03, Math.min(6, cam.k * f));
+  cam.tx = ax - wx * cam.k;
+  cam.ty = ay - wy * cam.k;
+  fitAfterSettle = false;
+  refreshCamDependents();
+  if (!raf) draw();
+}
+
+function centerOn(node, k) {
+  if (k) cam.k = Math.max(cam.k, k);
+  cam.tx = (clientW() - camPanel()) / 2 - node.x * cam.k;
+  cam.ty = canvas.clientHeight / 2 - node.y * cam.k;
+  flash = { t: node.t, born: performance.now() };
+  refreshCamDependents();
+  if (!raf) draw();
+}
+
+function refreshCamDependents() {
+  statsEl.textContent = statsEl.textContent.replace(/· \d+%.*$/, `· ${(cam.k * 100) | 0}%`);
+}
+
+// ---- picking (screen-side math, world-agnostic radii scaled by zoom)
 function pick(mx, my) {
-  for (const n of nodes) if (dist2(mx, my, n.x, n.y) < 100) return { kind: "node", t: n.t };
-  let best = null, bestD = 64;
+  const wx = (mx - cam.tx) / cam.k, wy = (my - cam.ty) / cam.k;
+  for (const n of nodes) {
+    const r = nodeR(n) + 6 / cam.k;
+    if ((n.x - wx) ** 2 + (n.y - wy) ** 2 < r * r) return { kind: "node", t: n.t };
+  }
+  let best = null, bestD = 6; // screen px
   for (const e of edges) {
-    const a = nodes[e.a], b = nodes[e.b];
-    const d = distSeg2(mx, my, a.x, a.y, b.x, b.y);
+    const a = w2s(nodes[e.a]), b = w2s(nodes[e.b]);
+    const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
+    const t = l2 ? Math.max(0, Math.min(1, ((mx - a.x) * dx + (my - a.y) * dy) / l2)) : 0;
+    const d = Math.hypot(mx - (a.x + t * dx), my - (a.y + t * dy));
     if (d < bestD) { bestD = d; best = { kind: "edge", id: e.fact.id }; }
   }
   return best;
 }
 
-// ---- interaction: mousedown selects; holding a node drags it (pointer-glued);
-// hover shows a pointer; after each rebuild drag state resets
-let dragIdx = -1, mouseX = 0, mouseY = 0;
-canvas.addEventListener("mousemove", (ev) => {
-  mouseX = ev.offsetX; mouseY = ev.offsetY;
-  if (dragIdx >= 0) {
+// ---- pointer interaction: pan on empty space, drag nodes, click to select
+let dragIdx = -1, dragWorld = { x: 0, y: 0 };
+let pan = null;
+function evPos(ev) {
+  const r = canvas.getBoundingClientRect();
+  return { x: ev.clientX - r.left, y: ev.clientY - r.top };
+}
+
+canvas.addEventListener("mousedown", (ev) => {
+  const p = evPos(ev);
+  const hit = pick(p.x, p.y);
+  if (hit?.kind === "node") {
+    sel = hit;
+    dragIdx = nodes.findIndex((n) => n.t === hit.t);
+    dragWorld = { x: (p.x - cam.tx) / cam.k, y: (p.y - cam.ty) / cam.k };
     alpha = Math.max(alpha, 0.3);
     if (!raf) raf = requestAnimationFrame(loop);
+    renderSel();
+    readout(hit);
+  } else if (hit?.kind === "edge") {
+    sel = hit;
+    renderSel();
+    readout(hit);
+    if (!raf) draw();
   } else {
-    canvas.style.cursor = pick(mouseX, mouseY) ? "pointer" : "default";
+    pan = { sx: p.x, sy: p.y, tx: cam.tx, ty: cam.ty, moved: 0 };
+    canvas.classList.add("panning");
   }
 });
-canvas.addEventListener("mousedown", (ev) => {
-  mouseX = ev.offsetX; mouseY = ev.offsetY;
-  const hit = pick(mouseX, mouseY);
-  sel = hit;
-  renderSel();
-  if (hit?.kind === "node") dragIdx = nodes.findIndex((n) => n.t === hit.t);
+
+canvas.addEventListener("mousemove", (ev) => {
+  const p = evPos(ev);
   if (dragIdx >= 0) {
-    alpha = Math.max(alpha, 0.3);
+    dragWorld = { x: (p.x - cam.tx) / cam.k, y: (p.y - cam.ty) / cam.k };
+    alpha = Math.max(alpha, 0.25);
     if (!raf) raf = requestAnimationFrame(loop);
+    return;
   }
+  if (pan) {
+    cam.tx = pan.tx + (p.x - pan.sx);
+    cam.ty = pan.ty + (p.y - pan.sy);
+    pan.moved += Math.abs(p.x - pan.sx - (cam.tx - pan.tx)) + Math.abs(p.y - pan.sy - (cam.ty - pan.ty));
+    fitAfterSettle = false;
+    if (!raf) draw();
+    return;
+  }
+  const hit = pick(p.x, p.y);
+  hover = hit;
+  canvas.classList.toggle("pointer", !!hit);
+  readout(hit);
   if (!raf) draw();
 });
-addEventListener("mouseup", () => {
-  if (dragIdx >= 0) { dragIdx = -1; canvas.style.cursor = "default"; }
+
+addEventListener("mouseup", (ev) => {
+  if (dragIdx >= 0) dragIdx = -1;
+  if (pan) {
+    const p = evPos(ev);
+    const moved = Math.hypot(p.x - pan.sx, p.y - pan.sy);
+    if (moved < 4) { sel = null; renderSel(); readout(null); if (!raf) draw(); } // clean click on empty space
+    pan = null;
+    canvas.classList.remove("panning");
+  }
 });
+
+canvas.addEventListener("wheel", (ev) => {
+  ev.preventDefault();
+  const p = evPos(ev);
+  zoomBy(Math.exp(-ev.deltaY * 0.0016), p.x, p.y);
+}, { passive: false });
+
+canvas.addEventListener("dblclick", (ev) => {
+  const p = evPos(ev);
+  const hit = pick(p.x, p.y);
+  if (hit?.kind === "node") centerOn(nodes.find((n) => n.t === hit.t), 1.15);
+});
+
+function readout(hit) {
+  if (!hit) { readoutEl.textContent = ""; return; }
+  if (hit.kind === "node") {
+    const n = nodes.find((x) => x.t === hit.t);
+    if (n) readoutEl.textContent = `${n.t} — ${n.deg} statement${n.deg === 1 ? "" : "s"}${n.allStale ? " (all historical)" : ""}`;
+  } else {
+    const f = byId(hit.id);
+    if (f) readoutEl.textContent = `${f.s} ${f.p} ${f.o} (${f.status})`;
+  }
+}
+
+// ---- keyboard: / search · f fit · + − zoom · h history · p panel
+addEventListener("keydown", (ev) => {
+  if (["INPUT", "TEXTAREA", "BUTTON", "SELECT"].includes(ev.target.tagName)) {
+    if (ev.key === "Escape") ev.target.blur();
+    return;
+  }
+  switch (ev.key) {
+    case "/": ev.preventDefault(); document.getElementById("q").focus(); document.getElementById("q").select(); break;
+    case "f": fit(); break;
+    case "+": case "=": zoomBy(1.25, clientW() / 2, canvas.clientHeight / 2); break;
+    case "-": zoomBy(0.8, clientW() / 2, canvas.clientHeight / 2); break;
+    case "h": document.getElementById("bhist").click(); break;
+    case "p": togglePanel(); break;
+    case "Escape": sel = null; renderSel(); readout(null); if (!raf) draw(); break;
+  }
+});
+
+// ---- search: prefix match first, then substring; Enter jumps and selects
+document.getElementById("q").addEventListener("keydown", (ev) => {
+  if (ev.key !== "Enter") return;
+  const q = ev.target.value.trim();
+  if (!q) return;
+  const cand = nodes.find((n) => n.t === q) || nodes.find((n) => n.t.startsWith(q)) || nodes.find((n) => n.t.includes(q));
+  if (!cand) return toast(`✗ nothing matches “${q}”`);
+  sel = { kind: "node", t: cand.t };
+  centerOn(cand, 0.9);
+  renderSel();
+  readout(sel);
+});
+
+// ---- toolbar
+document.getElementById("bfit").addEventListener("click", fit);
+document.getElementById("bzin").addEventListener("click", () => zoomBy(1.25, clientW() / 2, canvas.clientHeight / 2));
+document.getElementById("bzout").addEventListener("click", () => zoomBy(0.8, clientW() / 2, canvas.clientHeight / 2));
+document.getElementById("bheat").addEventListener("click", () => {
+  nodes.forEach((n) => { n.vx += (Math.random() - 0.5) * 6; n.vy += (Math.random() - 0.5) * 6; });
+  alpha = 1; fitAfterSettle = true;
+  if (!raf) raf = requestAnimationFrame(loop);
+  toast("⟳ layout shaken out — refits when settled (f to refit sooner)");
+});
+document.getElementById("bhist").addEventListener("click", (e) => {
+  showStale = !showStale;
+  e.currentTarget.setAttribute("aria-pressed", showStale);
+  buildGraph();
+  toast(showStale ? "history on — retired & superseded shown hollow" : "history off — live knowledge only");
+});
+function togglePanel() {
+  panelOpen = !panelOpen;
+  document.body.classList.toggle("nopanel", !panelOpen);
+  document.getElementById("bpanel").setAttribute("aria-pressed", panelOpen);
+  document.getElementById("code").textContent = panelOpen ? "»" : "«";
+  if (sel) fit();
+  else if (!raf) draw();
+}
+document.getElementById("bpanel").addEventListener("click", togglePanel);
+document.getElementById("code").addEventListener("click", togglePanel);
 
 // ---- right panel
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
-function factById(id) { return facts.find((f) => f.id === id); }
 
 function renderSel() {
   let html = "";
@@ -270,14 +542,15 @@ function renderSel() {
     html = `<h3>nothing selected</h3><div class="kv">click a node or edge</div>`;
   } else if (sel.kind === "node") {
     const own = facts.filter((f) => f.s === sel.t || f.o === sel.t);
-    html += `<h3>node — ${esc(sel.t)}</h3>`;
-    for (const f of own.slice(0, 30)) {
+    html += `<h3>node — ${esc(sel.t)}</h3><div class="kv">${own.length} statement${own.length === 1 ? "" : "s"}</div>`;
+    for (const f of own.slice(0, 40)) {
       const pill = f.status === "live" ? "" : ` <span class="pill">(${f.status})</span>`;
       html += `<div class="kv">· <a class="edge-link" data-id="${esc(f.id)}">${esc(f.s)} ${esc(f.p)} ${esc(f.o)}</a>${pill}</div>`;
     }
+    if (own.length > 40) html += `<div class="hint">+ ${own.length - 40} more…</div>`;
     html += `<div class="hint">click a statement for its provenance and edit actions</div>`;
   } else {
-    const f = factById(sel.id);
+    const f = byId(sel.id);
     if (!f) html = `<h3>gone</h3>`;
     else {
       html += `<h3>statement ${f.status === "live" ? "" : "(" + esc(f.status) + ")"}</h3>`
@@ -292,33 +565,48 @@ function renderSel() {
       if (f.status === "live") {
         html += `<hr />`
           + `<label>new object value</label><input id="eobj" value="${esc(f.o)}" />`
-          + `<button id="edot">edit value</button>`
-          + `<button id="hit" class="danger">withdraw</button>`
+          + `<button class="act" id="edot">edit value</button>`
+          + `<button class="act danger" id="hit">withdraw</button>`
           + `<div class="hint">edit asserts the new value and retires this statement by it; withdraw self-retires — both stay in the audit trail.</div>`;
       }
     }
   }
   const box = document.getElementById("selbox");
   box.outerHTML = `<div id="selbox">${html}</div>`;
-  document
-    .getElementById("selbox")
+  document.getElementById("selbox")
     .querySelectorAll("a.edge-link")
-    .forEach((a) =>
-      a.addEventListener("click", () => { sel = { kind: "edge", id: a.dataset.id }; renderSel(); }));
+    .forEach((a) => a.addEventListener("click", () => {
+      sel = { kind: "edge", id: a.dataset.id };
+      const f = byId(sel.id);
+      if (f) {
+        const nd = nodes.find((n) => n.t === f.o) || nodes.find((n) => n.t === f.s);
+        if (nd && !isOffscreen(nd)) centerOn(nd);
+      }
+      renderSel();
+      readout(sel);
+      if (!raf) draw();
+    }));
   document.getElementById("edot")?.addEventListener("click", async () => {
-    const f = factById(sel.id); const newO = document.getElementById("eobj").value.trim();
+    const f = byId(sel.id);
+    const newO = document.getElementById("eobj").value.trim();
     if (!f || !newO) return;
     await api("POST", "/api/edit", { s: f.s, p: f.p, o: f.o, newO });
     toast(`✓ ${f.p} → edited; old statement retired, kept for audit`);
     await load(); sel = null; renderSel();
   });
   document.getElementById("hit")?.addEventListener("click", async () => {
-    const f = factById(sel.id);
+    const f = byId(sel.id);
     if (!f) return;
     await api("POST", "/api/remove", { s: f.s, p: f.p, o: f.o });
     toast("✓ withdrawn — retired, kept for audit, never rehydrated");
     await load(); sel = null; renderSel();
   });
+}
+
+// is the node visible on screen? (for auto-centre decisions)
+function isOffscreen(nd) {
+  const s = w2s(nd);
+  return s.x < 60 || s.y < 40 || s.x > clientW() - camPanel() - 60 || s.y > canvas.clientHeight - 40;
 }
 
 // ---- forms
@@ -340,8 +628,9 @@ document.getElementById("sup").addEventListener("click", async () => {
   toast(`✓ ${dead} tombstoned — replaced by ${by}`);
   await load();
 });
-document.getElementById("showstale").addEventListener("change", (e) => { showStale = e.target.checked; buildGraph(); });
 
+addEventListener("resize", () => { size(); if (!raf) draw(); });
+size();
 load();
 </script>
 </body>
