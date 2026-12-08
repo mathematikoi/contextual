@@ -4,633 +4,887 @@
 <meta charset="utf-8" />
 <title>contextual studio</title>
 <style>
-  :root { color-scheme: dark; --live: #7aa2f7; --stale: #414862; --lit: #b8ce5a; --sel: #e0af68; --bg: #101014; --panel: #16161e; --line: #292e42; --dim: #565f89; --fg: #c0caf5; }
+  :root {
+    color-scheme: dark;
+    --bg: #0d0d12; --panel: #14141b; --line: #27273a; --line2: #1c1c29;
+    --fg: #d6dcee; --dim: #70789a; --live: #7aa2f7; --lit: #b8ce5a; --stale: #555b73;
+    --sel: #e0af68; --danger: #f7768e; --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+    --sans: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
   * { box-sizing: border-box; }
   html, body { height: 100%; }
-  body { margin: 0; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--bg); color: var(--fg); overflow: hidden; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 13.5px/1.55 var(--sans); display: flex; flex-direction: column; overflow: hidden; }
+
+  /* ---------- chrome ---------- */
+  header {
+    display: flex; align-items: center; gap: 14px; padding: 0 14px; height: 52px;
+    background: var(--panel); border-bottom: 1px solid var(--line); flex: none;
+  }
+  header .brand { font: 600 14px var(--sans); color: var(--sel); white-space: nowrap; }
+  nav.tabs { display: flex; gap: 2px; }
+  nav.tabs button {
+    background: transparent; border: 1px solid transparent; color: var(--dim);
+    font: 500 13px var(--sans); padding: 6px 14px; border-radius: 7px; cursor: pointer;
+  }
+  nav.tabs button:hover { color: var(--fg); }
+  nav.tabs button.on { color: var(--fg); border-color: var(--line); background: var(--bg); }
+  nav.tabs button .key { color: var(--dim); font-size: 11px; margin-left: 6px; }
+  #gsearch {
+    flex: 1; max-width: 380px; margin-left: auto; background: var(--bg);
+    border: 1px solid var(--line); color: var(--fg); font: 13px var(--sans);
+    padding: 6px 12px; border-radius: 7px; outline: none;
+  }
+  #gsearch:focus { border-color: var(--live); }
+  #gsearch::placeholder { color: var(--dim); }
+  #stats { color: var(--dim); font: 12px var(--mono); white-space: nowrap; }
+  #toast { position: fixed; bottom: 14px; left: 14px; color: var(--lit); background: #191926;
+    border: 1px solid var(--line); padding: 7px 12px; border-radius: 8px; font: 12.5px var(--sans);
+    z-index: 50; pointer-events: none; max-width: 60vw; }
+  main { flex: 1; min-height: 0; position: relative; }
+
+  .view { position: absolute; inset: 0; display: none; }
+  .view.on { display: grid; }
+  #v-browse.on { grid-template-columns: 300px 1fr; }
+  #v-table.on, #v-activity.on, #v-graph.on { display: block; }
+
+  /* ---------- browse: entity list ---------- */
+  aside#elist { border-right: 1px solid var(--line); background: var(--panel); overflow-y: auto; }
+  aside#elist .aside-head { padding: 10px 12px 6px; position: sticky; top: 0; background: var(--panel); border-bottom: 1px solid var(--line2); z-index: 2; }
+  #efilter { width: 100%; background: var(--bg); border: 1px solid var(--line); color: var(--fg);
+    font: 12.5px var(--sans); padding: 5px 9px; border-radius: 6px; outline: none; }
+  #efilter:focus { border-color: var(--live); }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+  .chip {
+    font: 11.5px var(--mono); color: var(--dim); background: var(--bg);
+    border: 1px solid var(--line2); border-radius: 999px; padding: 2px 9px; cursor: pointer;
+    user-select: none;
+  }
+  .chip.on { color: var(--bg); background: var(--live); border-color: var(--live); }
+  .entgroup { color: var(--dim); font: 600 10.5px var(--sans); text-transform: uppercase; letter-spacing: 1.2px; padding: 12px 14px 4px; }
+  .entrow {
+    padding: 6px 12px; cursor: pointer; display: flex; align-items: baseline; gap: 8px;
+    border-left: 2px solid transparent;
+  }
+  .entrow:hover { background: var(--line2); }
+  .entrow.on { background: var(--line2); border-left-color: var(--sel); }
+  .entrow .nm { font: 12.5px var(--mono); color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .entrow .ct { font: 11px var(--mono); color: var(--dim); margin-left: auto; flex: none; }
+  .entrow .dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--live); align-self: center; }
+  .entrow.staley .dot { background: var(--stale); }
+  .aside-foot { color: var(--dim); font: 11.5px var(--sans); padding: 10px 14px; }
+
+  /* ---------- browse: entity page ---------- */
+  #epage { overflow-y: auto; padding: 22px 26px 80px; }
+  #epage .empty { color: var(--dim); margin-top: 40px; text-align: center; font-size: 14px; }
+  #epage h2 { margin: 0 0 4px; font: 600 19px var(--mono); color: var(--sel); word-break: break-all; }
+  .typepills { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 4px; }
+  .typepill { font: 11px var(--mono); color: var(--live); border: 1px solid var(--line); border-radius: 999px; padding: 1px 10px; }
+  .ep-actions { margin: 14px 0 4px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn {
+    background: #1b1b2a; border: 1px solid var(--line); color: var(--fg); font: 12.5px var(--sans);
+    padding: 5px 13px; border-radius: 7px; cursor: pointer;
+  }
+  .btn:hover { border-color: var(--live); color: #fff; }
+  .btn.danger:hover { border-color: var(--danger); color: var(--danger); }
+  .btn.primary { border-color: var(--live); color: var(--live); }
+
+  section.stmts h3 { color: var(--dim); font: 600 11px var(--sans); text-transform: uppercase; letter-spacing: 1.2px; margin: 24px 0 6px; }
+  .strow {
+    background: var(--panel); border: 1px solid var(--line2); border-radius: 10px;
+    padding: 10px 14px; margin: 6px 0;
+  }
+  .strow.stale { opacity: .62; }
+  .st-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .st-top .trip { font: 13px var(--mono); display: inline; word-break: break-all; }
+  .st-top .pred { color: var(--live); }
+  .st-top a.term { color: var(--fg); text-decoration: none; border-bottom: 1px dotted var(--dim); cursor: pointer; }
+  .st-top a.term:hover { color: var(--sel); border-bottom-color: var(--sel); }
+  .st-top .val { color: var(--lit); }
+  .st-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--live); }
+  .strow.stale .st-dot { background: var(--stale); }
+  .st-dot.staledot { background: var(--stale); }
+  .st-status { font: 10.5px var(--mono); color: var(--dim); border: 1px solid var(--line); padding: 0 8px; border-radius: 999px; }
+  .st-dot.staledot { background: var(--stale); }
+  .st-acts { margin-left: auto; display: flex; gap: 6px; opacity: 0; transition: opacity .1s; }
+  .strow:hover .st-acts { opacity: 1; }
+  .st-acts button { background: transparent; border: 1px solid var(--line); color: var(--dim);
+    font: 11.5px var(--sans); padding: 2px 9px; border-radius: 6px; cursor: pointer; }
+  .st-acts button:hover { color: var(--fg); border-color: var(--live); }
+  .st-acts button.withdraw:hover { color: var(--danger); border-color: var(--danger); }
+  .st-recv { color: var(--dim); font: 11.5px var(--mono); margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+  .st-recv .node { cursor: pointer; border-bottom: 1px dotted var(--dim); }
+  .st-recv .node:hover { color: var(--lit); border-color: var(--lit); }
+  .st-reason { color: #8e96b8; font: 12px var(--sans); margin-top: 6px; font-style: italic; }
+
+  .ego { margin-top: 26px; }
+  .ego canvas { background: var(--panel); border: 1px solid var(--line2); border-radius: 12px; max-width: 100%; }
+
+  /* inline forms */
+  .inlineform {
+    background: var(--panel); border: 1px solid var(--sel); border-radius: 10px;
+    padding: 12px 14px; margin: 10px 0;
+  }
+  .inlineform h4 { margin: 0 0 8px; color: var(--sel); font: 600 12px var(--sans); text-transform: uppercase; letter-spacing: 1px; }
+  .inlineform label { color: var(--dim); font-size: 11.5px; display: block; margin-top: 6px; }
+  .inlineform input { width: 100%; background: var(--bg); border: 1px solid var(--line); color: var(--fg);
+    font: 12.5px var(--mono); padding: 5px 8px; border-radius: 6px; outline: none; margin-top: 2px; }
+  .inlineform input:focus { border-color: var(--live); }
+
+  /* ---------- table view ---------- */
+  #v-table .wrap { padding: 16px 20px; overflow-y: auto; height: 100%; }
+  #tablecontrols { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; align-items: center; }
+  #tf-text { background: var(--panel); border: 1px solid var(--line); color: var(--fg); font: 12.5px var(--sans); padding: 5px 11px; border-radius: 6px; outline: none; width: 260px; }
+  #tf-text:focus { border-color: var(--live); }
+  #tf-count { color: var(--dim); font: 12px var(--mono); margin-left: auto; }
+  table.facts { border-collapse: collapse; width: 100%; font: 12.5px var(--mono); }
+  table.facts th { text-align: left; color: var(--dim); font: 600 10.5px var(--sans); text-transform: uppercase;
+    letter-spacing: 1px; padding: 6px 10px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); }
+  table.facts td { padding: 6px 10px; border-bottom: 1px solid var(--line2); vertical-align: top; }
+  table.facts tr:hover td { background: var(--line2); }
+  table.facts a.term { color: var(--fg); text-decoration: none; border-bottom: 1px dotted var(--dim); cursor: pointer; }
+  table.facts a.term:hover { color: var(--sel); }
+  td.status-cell { white-space: nowrap; }
+  .srow { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--dim); white-space: nowrap; }
+  .srow .st-dot { width: 7px; height: 7px; }
+
+  /* ---------- activity view ---------- */
+  #v-activity .wrap { padding: 18px 22px; overflow-y: auto; height: 100%; }
+  .dayhead { color: var(--sel); font: 600 12px var(--sans); text-transform: uppercase; letter-spacing: 1.2px; margin: 20px 0 6px; }
+  .dayhead .n { color: var(--dim); font-weight: 400; margin-left: 8px; }
+  .act { display: flex; align-items: baseline; gap: 12px; padding: 5px 10px; border-left: 2px solid var(--line); margin: 3px 0 3px 2px; cursor: default; }
+  .act:hover { border-left-color: var(--sel); background: var(--line2); border-radius: 0 6px 6px 0; }
+  .act .t { color: var(--dim); font: 11.5px var(--mono); flex: none; }
+  .act .trip { font: 12.5px var(--mono); word-break: break-all; }
+  .act .trip a.term { color: var(--fg); text-decoration: none; border-bottom: 1px dotted var(--dim); cursor: pointer; }
+  .act .trip a.term:hover { color: var(--sel); }
+  .act .trip .pred { color: var(--live); }
+  .act .trip .val { color: var(--lit); }
+  .act .st-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--live); align-self: center; }
+  .act.stale .st-dot { background: var(--stale); }
+
+  /* ---------- graph view (v2 world canvas, demoted to 4th tab) ---------- */
+  #v-graph { background: var(--bg); }
+  #graph-tools { position: absolute; top: 12px; left: 14px; display: flex; gap: 6px; z-index: 5; }
+  #graph-tools .tb { background: var(--panel); border: 1px solid var(--line); color: var(--fg);
+    font: 12px var(--sans); padding: 4px 11px; border-radius: 7px; cursor: pointer; }
+  #graph-tools .tb:hover { border-color: var(--live); }
+  #graph-tools .tb[aria-pressed="true"] { border-color: var(--sel); color: var(--sel); }
+  #graph-hint { position: absolute; bottom: 12px; left: 14px; color: var(--dim); font: 11.5px var(--sans); }
   #graph { position: absolute; inset: 0; cursor: grab; }
   #graph.pointer { cursor: pointer; }
   #graph.panning { cursor: grabbing; }
-
-  #toolbar { position: absolute; top: 10px; left: 12px; display: flex; gap: 6px; align-items: center; background: rgba(22,22,30,.88); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; backdrop-filter: blur(4px); max-width: calc(100% - 24px); flex-wrap: wrap; }
-  #q { width: 218px; background: #1f2335; border: 1px solid var(--line); color: var(--fg); font: inherit; padding: 4px 8px; border-radius: 5px; outline: none; }
-  #q:focus { border-color: var(--live); }
-  #q::placeholder { color: var(--dim); }
-  .tb { background: #1a1a24; border: 1px solid var(--line); color: var(--fg); font: inherit; font-size: 12px; padding: 4px 9px; cursor: pointer; border-radius: 5px; white-space: nowrap; }
-  .tb:hover { border-color: var(--live); color: #fff; }
-  .tb[aria-pressed="true"] { border-color: var(--sel); color: var(--sel); }
-
-  #stats { position: absolute; bottom: 10px; left: 12px; color: var(--dim); background: rgba(16,16,20,.78); padding: 3px 10px; border-radius: 6px; border: 1px solid var(--line); pointer-events: none; }
-  #readout { position: absolute; bottom: 32px; left: 12px; color: var(--fg); background: rgba(16,16,20,.78); padding: 3px 10px; border-radius: 6px; border: 1px solid var(--line); max-width: calc(100% - 410px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
-  #toast { position: absolute; bottom: 58px; left: 14px; color: var(--lit); background: rgba(16,16,20,.78); padding: 3px 10px; border-radius: 6px; border: 1px solid var(--line); pointer-events: none; }
-
-  #panel { position: absolute; top: 0; right: 0; width: 384px; max-width: 92vw; height: 100%; overflow-y: auto; background: var(--panel); border-left: 1px solid var(--line); padding: 14px; transition: margin-right .18s ease, opacity .18s ease; }
-  body.nopanel #panel { margin-right: -400px; opacity: 0; pointer-events: none; }
-  #code { position: absolute; top: 10px; right: 396px; z-index: 3; }
-  body.nopanel #code { right: 12px; }
-  h3 { margin: 0 0 8px; color: var(--sel); font-size: 13px; word-break: break-all; }
-  .kv { margin: 2px 0; color: #9aa5ce; word-break: break-all; }
-  .kv b { color: var(--fg); font-weight: normal; }
-  button.act { background: #24283b; border: 1px solid #3b4261; color: var(--fg); font: inherit; padding: 4px 10px; cursor: pointer; border-radius: 4px; margin: 3px 4px 3px 0; }
-  button.act:hover { border-color: var(--live); color: #fff; }
-  button.act.danger:hover { border-color: #f7768e; color: #f7768e; }
-  input { width: 100%; background: #1f2335; border: 1px solid #3b4261; color: var(--fg); font: inherit; padding: 5px 7px; border-radius: 4px; margin: 3px 0; outline: none; }
-  input:focus { border-color: var(--live); }
-  label { color: var(--dim); display: block; margin-top: 8px; }
-  .hint { color: var(--dim); margin-top: 12px; }
-  hr { border: none; border-top: 1px solid var(--line); margin: 14px 0; }
-  .pill { color: var(--dim); }
-  a.edge-link { color: var(--live); cursor: pointer; text-decoration: underline; }
 </style>
 </head>
 <body>
-<canvas id="graph"></canvas>
+<header>
+  <span class="brand">contextual studio</span>
+  <nav class="tabs">
+    <button id="tab-browse" class="on">browse<span class="key">1</span></button>
+    <button id="tab-table">facts<span class="key">2</span></button>
+    <button id="tab-activity">timeline<span class="key">3</span></button>
+    <button id="tab-graph">graph<span class="key">4</span></button>
+  </nav>
+  <input id="gsearch" placeholder="search entities…  (/ to focus, ↵ to open)" />
+  <span id="stats"></span>
+</header>
+<main>
+  <section id="v-browse" class="view on">
+    <aside id="elist">
+      <div class="aside-head">
+        <input id="efilter" placeholder="filter entities…" />
+        <div class="chips" id="typechips"></div>
+      </div>
+      <div id="entlist"></div>
+      <div class="aside-foot">entity-centric view: pick, read, follow links · receipts on every row</div>
+    </aside>
+    <div id="epage"><div class="empty">pick an entity on the left, or press / to search</div></div>
+  </section>
 
-<div id="toolbar">
-  <input id="q" placeholder="search subjects…  (/ focus, ↵ jump)" />
-  <button class="tb" id="bfit" title="f — fit everything in view">fit ⤢</button>
-  <button class="tb" id="bzin" title="+ — zoom in">+</button>
-  <button class="tb" id="bzout" title="− — zoom out">−</button>
-  <button class="tb" id="bheat" title="re-shake the layout">⟳</button>
-  <button class="tb" id="bhist" title="h — show retired &amp; superseded" aria-pressed="false">history</button>
-  <button class="tb" id="bpanel" title="p — toggle panel" aria-pressed="true">⌄ panel</button>
-</div>
+  <section id="v-table" class="view">
+    <div class="wrap">
+      <div id="tablecontrols">
+        <input id="tf-text" placeholder="filter by text…" />
+        <span class="chip on" data-status="">all</span>
+        <span class="chip" data-status="live">live only</span>
+        <span class="chip" data-status="stale">historical</span>
+        <span id="tf-count"></span>
+      </div>
+      <table class="facts">
+        <thead><tr><th>status</th><th>subject</th><th>predicate</th><th>object</th><th>conf</th><th>asserted</th><th>source</th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </section>
 
-<button class="tb" id="code" title="p — toggle panel">»</button>
-<div id="stats"></div>
-<div id="readout"></div>
+  <section id="v-activity" class="view">
+    <div class="wrap" id="timeline"></div>
+  </section>
+
+  <section id="v-graph" class="view">
+    <div id="graph-tools">
+      <button class="tb" id="bfit">fit ⤢</button>
+      <button class="tb" id="bzin">+</button>
+      <button class="tb" id="bzout">−</button>
+      <button class="tb" id="bheat">⟳ reheat</button>
+      <button class="tb" id="bhist" aria-pressed="false">history</button>
+    </div>
+    <canvas id="graph"></canvas>
+    <div id="graph-hint">drag to pan · wheel to zoom · drag nodes to arrange · double-click to focus — the graph is the map, not the interface</div>
+  </section>
+</main>
 <div id="toast"></div>
-
-<div id="panel">
-  <h3>contextual studio</h3>
-  <div class="kv">drag empty space to pan · wheel to zoom · drag nodes to arrange · double-click to focus · click anything for receipts &amp; edits</div>
-  <hr />
-  <label>s — subject</label>
-  <input id="ns" placeholder="ex:user" />
-  <label>p — predicate</label>
-  <input id="np" placeholder="mem:label" />
-  <label>o — object (IRI, prefixed name, or plain-text literal)</label>
-  <input id="no" placeholder="lives in Morocco" />
-  <label>confidence (0..1)</label>
-  <input id="nc" type="number" min="0" max="1" step="0.1" value="1" />
-  <button class="act" id="add">assert</button>
-  <hr />
-  <label>supersede — by replaces dead (entity IRIs)</label>
-  <input id="sby" placeholder="by — the surviving thing" />
-  <input id="sdead" placeholder="dead — the thing now dead" />
-  <button class="act" id="sup">tombstone</button>
-  <hr />
-  <div class="hint">every write goes through the store's own assert / retire / supersede — provenance stamped ctx−studio, append-only, nothing is ever deleted.</div>
-  <hr />
-  <div id="selbox"><h3>nothing selected</h3><div class="kv">click a node or edge for provenance &amp; edits</div></div>
-</div>
 
 <script>
 "use strict";
-const canvas = document.getElementById("graph");
-const ctx = canvas.getContext("2d");
-const toastEl = document.getElementById("toast");
-const statsEl = document.getElementById("stats");
-const readoutEl = document.getElementById("readout");
+/* contextual studio v3 — the semantic-data UX pattern:
+   browse (entity pages, default) · facts (faceted table) · timeline · graph (map, last).
+   Server + store write-path untouched; all views are client derivations of /api/graph. */
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-const toast = (m) => { toastEl.textContent = m; setTimeout(() => (toastEl.textContent = ""), 3500); };
-
-// ---- camera: world → screen is s = w·k + t. The graph lives in unbounded world
-// coordinates, so it can never be cropped: fit/pan/zoom bind any content
-// size to the viewport, and the panel is a camera offset, not a clipping edge.
-const cam = { tx: 0, ty: 0, k: 1 };
-const w2s = (p) => ({ x: p.x * cam.k + cam.tx, y: p.y * cam.k + cam.ty });
-
-function size() {
-  canvas.width = canvas.clientWidth * devicePixelRatio;
-  canvas.height = canvas.clientHeight * devicePixelRatio;
-  ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
-  if (!raf) draw();
-}
-
-// ---- state
-let facts = [];   // { id, s, p, o, status, entryIds, assertedAt, confidence, model, rationale }
-let nodes = [];   // { t, lit, deg, allStale, x, y, vx, vy }
-let edges = [];   // { fact, a, b }   (a,b are indices into nodes)
-let sel = null;   // { kind:"node", t } | { kind:"edge", id }
-let hover = null;
-let showStale = false;
-let panelOpen = true;
-let flash = null; // { t, born } search/center ring
-const PANEL = 384;
-
-const isLiteral = (t) => !/^[a-z][a-z0-9-]*:/i.test(t) && !t.startsWith("<");
-const byId = (id) => facts.find((f) => f.id === id);
+const toastEl = $("toast");
+const toast = (m) => { toastEl.textContent = m; setTimeout(() => (toastEl.textContent = ""), 3400); };
 
 async function api(method, path, body) {
-  const r = await fetch(path, method === "GET" ? {} : { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const r = await fetch(path, method === "GET" ? {}
+    : { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   const j = await r.json();
   if (!r.ok) { toast("✗ " + (j.error ?? r.status)); throw new Error(j.error); }
   return j;
 }
 
-// ---- build: degrees, world-space sunflower placement sized by population.
-let rest = 130, rep = 120;
-function buildGraph(fitAfterwards = true) {
-  const id2node = new Map();
-  const nodeOf = (t) => {
-    if (!id2node.has(t)) {
-      id2node.set(t, nodes.length);
-      nodes.push({ t, lit: isLiteral(t), deg: 0, allStale: true, x: 0, y: 0, vx: 0, vy: 0 });
-    }
-    return id2node.get(t);
-  };
-  nodes = []; edges = [];
+const isLiteral = (t) => !/^[a-z][a-z0-9-]*:/i.test(t) && !t.startsWith("<");
+const isEntity = (t) => !isLiteral(t);
+
+/* ---------- state ---------- */
+let facts = [];
+let selected = null;         // entity URI shown in the right page
+let efilter = "";            // sidebar text filter
+let typeFilter = new Set();  // empty = all
+let tfStatus = "";           // "", "live", "stale"
+let tfText = "";
+let flashT = null;
+
+const typesOf = (e) => facts.filter((f) => f.s === e && f.p === "rdf:type").map((f) => f.o);
+const degOf = (e) => facts.filter((f) => (f.s === e || f.o === e) && f.status === "live").length;
+const hasStale = (e) => facts.some((f) => (f.s === e || f.o === e) && f.status !== "live");
+const labelFor = (e) => {
+  const l = facts.find((f) => f.s === e && f.p === "mem:label" && f.status === "live");
+  return l ? l.o : e;
+};
+
+function entities() {
+  const set = new Map(); // uri -> {uri, type, deg, staley}
   for (const f of facts) {
-    if (f.status !== "live" && !showStale) continue;
-    const a = nodeOf(f.s), b = nodeOf(f.o);
-    edges.push({ fact: f, a, b });
-    nodes[a].deg++; nodes[b].deg++;
-    if (f.status === "live") { nodes[a].allStale = false; nodes[b].allStale = false; }
+    for (const t of [f.s, f.o]) {
+      if (!isEntity(t)) continue;
+      const e = set.get(t) ?? { uri: t, type: null, deg: degOf(t), staley: false };
+      if (f.s === t && f.p === "rdf:type" && f.status === "live") e.type ??= f.o;
+      set.set(t, e);
+    }
   }
-  rest = nodes.length < 60 ? 150 : nodes.length < 250 ? 170 : 200;
-  rep = 0.006 * rest * rest;
-  const R = 60 + 26 * Math.sqrt(nodes.length);
-  nodes.forEach((nd, i) => {
-    const r = Math.sqrt((i + 0.6) / Math.max(nodes.length, 1));
-    const a = i * 2.399964; // golden angle
-    nd.x = R * r * Math.cos(a);
-    nd.y = R * r * Math.sin(a);
-  });
-  if (sel) {
-    if (sel.kind === "node" && !nodes.some((n) => n.t === sel.t)) sel = null;
-    if (sel?.kind === "edge" && !edges.some((e) => e.fact.id === sel.id)) sel = null;
-  }
-  dragIdx = -1;
-  alpha = 1;
-  fitAfterSettle = fitAfterwards;
-  if (!raf) raf = requestAnimationFrame(loop);
-  else draw();
+  for (const e of set.values()) { e.deg = degOf(e.uri); e.staley = hasStale(e.uri); }
+  return [...set.values()].sort((a, b) => b.deg - a.deg || a.uri.localeCompare(b.uri));
 }
 
-async function load() {
+async function load(renderOnly = false) {
   const g = await api("GET", "/api/graph");
   facts = g.facts;
   const live = facts.filter((f) => f.status === "live").length;
-  statsEl.textContent = `kbsha:${g.kbSha256} · ${live} live · ${facts.length - live} stale · ${facts.length} facts · ${(cam.k * 100) | 0}%`;
-  buildGraph();
-  renderSel();
+  $("stats").textContent = `kbsha:${g.kbSha256} · ${live} live · ${facts.length - live} stale`;
+  if (!renderOnly && selected && !entities().some((e) => e.uri === selected)) selected = null;
+  renderAll();
 }
 
-// ---- physics: O(n²) repulsion, edge springs, gentle gravity to the live centroid.
-// Unclamped world space; alpha decays and the RAF loop stops once settled.
-let alpha = 1, raf = null, fitAfterSettle = true;
-function step() {
-  let cx = 0, cy = 0;
-  for (const n of nodes) { cx += n.x; cy += n.y; }
-  cx /= Math.max(nodes.length, 1); cy /= Math.max(nodes.length, 1);
-  for (let i = 0; i < nodes.length; i++) {
-    for (let j = i + 1; j < nodes.length; j++) {
-      const a = nodes[i], b = nodes[j];
-      const dx = a.x - b.x, dy = a.y - b.y;
-      const d2 = Math.max(dx * dx + dy * dy, 144);
-      const f = (rep * alpha) / d2;
-      a.vx += dx * f; a.vy += dy * f;
-      b.vx -= dx * f; b.vy -= dy * f;
-    }
+/* ---------- tabs + chrome ---------- */
+function showTab(name) {
+  for (const t of ["browse", "table", "activity", "graph"]) {
+    $("v-" + t).classList.toggle("on", t === name);
+    $("tab-" + t).classList.toggle("on", t === name);
   }
-  for (const e of edges) {
-    const a = nodes[e.a], b = nodes[e.b];
-    const dx = b.x - a.x, dy = b.y - a.y;
-    const d = Math.hypot(dx, dy) || 1;
-    const f = (d - rest) * 0.008 * alpha;
-    a.vx += (dx / d) * f; a.vy += (dy / d) * f;
-    b.vx -= (dx / d) * f; b.vy -= (dy / d) * f;
-  }
-  for (let idx = 0; idx < nodes.length; idx++) {
-    const n = nodes[idx];
-    if (idx === dragIdx) { n.x = dragWorld.x; n.y = dragWorld.y; n.vx = 0; n.vy = 0; continue; }
-    n.vx += (cx - n.x) * 0.0012 * alpha;
-    n.vy += (cy - n.y) * 0.0014 * alpha;
-    n.vx *= 0.85; n.vy *= 0.85;
-    const vcap = 14;
-    n.vx = Math.max(-vcap, Math.min(vcap, n.vx));
-    n.vy = Math.max(-vcap, Math.min(vcap, n.vy));
-    n.x += n.vx; n.y += n.vy; // world space: no viewport clamping, ever
-  }
-  if (dragIdx >= 0) alpha = Math.max(alpha, 0.3);
+  localStorage.setItem("studio.tab", name);
+  if (name === "graph") graphTab.init();
 }
+for (const t of ["browse", "table", "activity", "graph"])
+  $("tab-" + t).addEventListener("click", () => showTab(t));
 
-const nodeR = (n) => 4.5 + Math.min(7.5, 2.1 * Math.sqrt(n.deg));
-
-function draw() {
-  ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
-  const k = cam.k;
-  const focusT = hover?.kind === "node" ? hover.t : sel?.kind === "node" ? sel.t : null;
-  const edgeLabels = k > 0.8 || edges.length <= 220;
-
-  // edges: directed, status-colored, dimmed unless incident to the focus node
-  for (const e of edges) {
-    const a = nodes[e.a], b = nodes[e.b];
-    const onEdge = (sel?.kind === "edge" && sel.id === e.fact.id) || (hover?.kind === "edge" && hover.id === e.fact.id);
-    const incident = focusT && (a.t === focusT || b.t === focusT);
-    const stale = e.fact.status !== "live";
-    ctx.strokeStyle = onEdge ? css("--sel") : stale ? css("--stale") : css("--live");
-    ctx.globalAlpha = stale && !onEdge && !incident ? 0.45 : focusT && !incident && !onEdge ? 0.10 : 1;
-    ctx.lineWidth = onEdge ? 2.5 : incident ? 2 : 1.3;
-    const rb = nodeR(b), ra = nodeR(a);
-    const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
-    const ux = dx / d, uy = dy / d;
-    const tx = b.x - ux * (rb + 9), ty = b.y - uy * (rb + 9); // line stops at the arrowhead
-    ctx.beginPath();
-    ctx.moveTo(a.x + ux * (ra + 2), a.y + uy * (ra + 2));
-    ctx.lineTo(tx, ty);
-    ctx.stroke();
-    // arrowhead
-    const s = 9, px = -uy, py = ux;
-    ctx.fillStyle = onEdge ? css("--sel") : stale ? css("--stale") : css("--live");
-    ctx.beginPath();
-    ctx.moveTo(tx + ux * s, ty + uy * s);
-    ctx.lineTo(tx + px * s * 0.45, ty + py * s * 0.45);
-    ctx.lineTo(tx - px * s * 0.45, ty - py * s * 0.45);
-    ctx.closePath();
-    ctx.fill();
-    // predicate label
-    if (edgeLabels && (k > 0.75 || onEdge || incident)) {
-      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-      ctx.font = `${11 / k}px ui-monospace, Menlo, monospace`;
-      ctx.fillStyle = onEdge ? css("--sel") : stale ? css("--dim") : "#9aa5ce";
-      ctx.globalAlpha = focusT && !incident && !onEdge ? 0.12 : stale ? 0.6 : 1;
-      ctx.fillText(e.fact.p.replace(/^.*:/, ""), mx + 4 / k, my - 5 / k);
-    }
-  }
-
-  // nodes
-  ctx.globalAlpha = 1;
-  for (const n of nodes) {
-    const on = (sel?.kind === "node" && n.t === sel.t) || (hover?.kind === "node" && hover.t === n.t);
-    const r = nodeR(n) * (on ? 1.35 : 1);
-    ctx.beginPath();
-    ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
-    if (n.allStale && showStale && !on) { // fully-historical node: hollow
-      ctx.strokeStyle = css("--stale");
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-    } else {
-      ctx.fillStyle = on ? css("--sel") : n.lit ? css("--lit") : css("--live");
-      ctx.fill();
-    }
-    if (flash && flash.t === n.t) { // search/center ring, fades in ~1s
-      const age = (performance.now() - flash.born) / 1000;
-      if (age < 1.1) {
-        ctx.strokeStyle = css("--sel");
-        ctx.globalAlpha = 1 - age / 1.1;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(n.x, n.y, r + 6 + age * 22, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.globalAlpha = 1;
-      } else flash = null;
-    }
-  }
-
-  // node labels: screen-constant text, zoom-adaptive length & density.
-  // Focus dimming uses an O(V+E) neighbor set, not per-label rescans.
-  if (k > 0.3) {
-    const fs = 12 / k;
-    const tr = Math.max(10, (30 / k) | 0);
-    ctx.font = `${fs}px ui-monospace, Menlo, monospace`;
-    let nbr = null;
-    if (focusT) {
-      const fi = nodes.findIndex((n) => n.t === focusT);
-      if (fi >= 0) {
-        nbr = new Set([fi]);
-        for (const e of edges) {
-          if (e.a === fi || e.b === fi) { nbr.add(e.a); nbr.add(e.b); }
-        }
-      }
-    }
-    for (let i = 0; i < nodes.length; i++) {
-      if (nbr && !nbr.has(i)) continue;
-      const n = nodes[i];
-      const s = w2s(n);
-      const on = (sel?.kind === "node" && n.t === sel.t) || (hover?.kind === "node" && hover.t === n.t);
-      ctx.fillStyle = on ? css("--sel") : css("--fg");
-      const label = n.t.length > tr ? n.t.slice(0, tr - 1) + "…" : n.t;
-      const flip = s.x > clientW() - 150 - camPanel();
-      ctx.textAlign = flip ? "right" : "left";
-      ctx.fillText(label, n.x + (flip ? -(nodeR(n) + 6) : nodeR(n) + 6), n.y + fs * 0.38);
-    }
-    ctx.textAlign = "left";
-  }
-}
-
-const clientW = () => canvas.clientWidth;
-const camPanel = () => (panelOpen ? PANEL : 0);
-
-function loop() {
-  step();
-  alpha += (0.001 - alpha) * 0.03;
-  draw();
-  if (fitAfterSettle && alpha < 0.05) { fit(); fitAfterSettle = false; }
-  raf = alpha < 0.005 ? null : requestAnimationFrame(loop);
-}
-
-// ---- fit: bind the content bbox to the panel-aware viewport
-function fit() {
-  if (!nodes.length) { cam.tx = clientW() / 2; cam.ty = canvas.clientHeight / 2; cam.k = 1; draw(); return; }
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const n of nodes) { x0 = Math.min(x0, n.x); y0 = Math.min(y0, n.y); x1 = Math.max(x1, n.x); y1 = Math.max(y1, n.y); }
-  const padX = 70, padY = 90;
-  const availW = clientW() - camPanel() - 2 * padX;
-  const availH = canvas.clientHeight - 2 * padY;
-  const bw = Math.max(x1 - x0, 40), bh = Math.max(y1 - y0, 40);
-  cam.k = Math.max(0.03, Math.min(2.2, Math.min(availW / bw, availH / bh)));
-  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-  cam.tx = (clientW() - camPanel()) / 2 - cx * cam.k;
-  cam.ty = canvas.clientHeight / 2 - cy * cam.k;
-  refreshCamDependents();
-  if (!raf) draw();
-}
-
-function zoomBy(f, ax, ay) {
-  const wx = (ax - cam.tx) / cam.k, wy = (ay - cam.ty) / cam.k;
-  cam.k = Math.max(0.03, Math.min(6, cam.k * f));
-  cam.tx = ax - wx * cam.k;
-  cam.ty = ay - wy * cam.k;
-  fitAfterSettle = false;
-  refreshCamDependents();
-  if (!raf) draw();
-}
-
-function centerOn(node, k) {
-  if (k) cam.k = Math.max(cam.k, k);
-  cam.tx = (clientW() - camPanel()) / 2 - node.x * cam.k;
-  cam.ty = canvas.clientHeight / 2 - node.y * cam.k;
-  flash = { t: node.t, born: performance.now() };
-  refreshCamDependents();
-  if (!raf) draw();
-}
-
-function refreshCamDependents() {
-  statsEl.textContent = statsEl.textContent.replace(/· \d+%.*$/, `· ${(cam.k * 100) | 0}%`);
-}
-
-// ---- picking (screen-side math, world-agnostic radii scaled by zoom)
-function pick(mx, my) {
-  const wx = (mx - cam.tx) / cam.k, wy = (my - cam.ty) / cam.k;
-  for (const n of nodes) {
-    const r = nodeR(n) + 6 / cam.k;
-    if ((n.x - wx) ** 2 + (n.y - wy) ** 2 < r * r) return { kind: "node", t: n.t };
-  }
-  let best = null, bestD = 6; // screen px
-  for (const e of edges) {
-    const a = w2s(nodes[e.a]), b = w2s(nodes[e.b]);
-    const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
-    const t = l2 ? Math.max(0, Math.min(1, ((mx - a.x) * dx + (my - a.y) * dy) / l2)) : 0;
-    const d = Math.hypot(mx - (a.x + t * dx), my - (a.y + t * dy));
-    if (d < bestD) { bestD = d; best = { kind: "edge", id: e.fact.id }; }
-  }
-  return best;
-}
-
-// ---- pointer interaction: pan on empty space, drag nodes, click to select
-let dragIdx = -1, dragWorld = { x: 0, y: 0 };
-let pan = null;
-function evPos(ev) {
-  const r = canvas.getBoundingClientRect();
-  return { x: ev.clientX - r.left, y: ev.clientY - r.top };
-}
-
-canvas.addEventListener("mousedown", (ev) => {
-  const p = evPos(ev);
-  const hit = pick(p.x, p.y);
-  if (hit?.kind === "node") {
-    sel = hit;
-    dragIdx = nodes.findIndex((n) => n.t === hit.t);
-    dragWorld = { x: (p.x - cam.tx) / cam.k, y: (p.y - cam.ty) / cam.k };
-    alpha = Math.max(alpha, 0.3);
-    if (!raf) raf = requestAnimationFrame(loop);
-    renderSel();
-    readout(hit);
-  } else if (hit?.kind === "edge") {
-    sel = hit;
-    renderSel();
-    readout(hit);
-    if (!raf) draw();
-  } else {
-    pan = { sx: p.x, sy: p.y, tx: cam.tx, ty: cam.ty, moved: 0 };
-    canvas.classList.add("panning");
-  }
-});
-
-canvas.addEventListener("mousemove", (ev) => {
-  const p = evPos(ev);
-  if (dragIdx >= 0) {
-    dragWorld = { x: (p.x - cam.tx) / cam.k, y: (p.y - cam.ty) / cam.k };
-    alpha = Math.max(alpha, 0.25);
-    if (!raf) raf = requestAnimationFrame(loop);
-    return;
-  }
-  if (pan) {
-    cam.tx = pan.tx + (p.x - pan.sx);
-    cam.ty = pan.ty + (p.y - pan.sy);
-    pan.moved += Math.abs(p.x - pan.sx - (cam.tx - pan.tx)) + Math.abs(p.y - pan.sy - (cam.ty - pan.ty));
-    fitAfterSettle = false;
-    if (!raf) draw();
-    return;
-  }
-  const hit = pick(p.x, p.y);
-  hover = hit;
-  canvas.classList.toggle("pointer", !!hit);
-  readout(hit);
-  if (!raf) draw();
-});
-
-addEventListener("mouseup", (ev) => {
-  if (dragIdx >= 0) dragIdx = -1;
-  if (pan) {
-    const p = evPos(ev);
-    const moved = Math.hypot(p.x - pan.sx, p.y - pan.sy);
-    if (moved < 4) { sel = null; renderSel(); readout(null); if (!raf) draw(); } // clean click on empty space
-    pan = null;
-    canvas.classList.remove("panning");
-  }
-});
-
-canvas.addEventListener("wheel", (ev) => {
-  ev.preventDefault();
-  const p = evPos(ev);
-  zoomBy(Math.exp(-ev.deltaY * 0.0016), p.x, p.y);
-}, { passive: false });
-
-canvas.addEventListener("dblclick", (ev) => {
-  const p = evPos(ev);
-  const hit = pick(p.x, p.y);
-  if (hit?.kind === "node") centerOn(nodes.find((n) => n.t === hit.t), 1.15);
-});
-
-function readout(hit) {
-  if (!hit) { readoutEl.textContent = ""; return; }
-  if (hit.kind === "node") {
-    const n = nodes.find((x) => x.t === hit.t);
-    if (n) readoutEl.textContent = `${n.t} — ${n.deg} statement${n.deg === 1 ? "" : "s"}${n.allStale ? " (all historical)" : ""}`;
-  } else {
-    const f = byId(hit.id);
-    if (f) readoutEl.textContent = `${f.s} ${f.p} ${f.o} (${f.status})`;
-  }
-}
-
-// ---- keyboard: / search · f fit · + − zoom · h history · p panel
 addEventListener("keydown", (ev) => {
-  if (["INPUT", "TEXTAREA", "BUTTON", "SELECT"].includes(ev.target.tagName)) {
+  if (["INPUT", "TEXTAREA", "SELECT"].includes(ev.target.tagName)) {
     if (ev.key === "Escape") ev.target.blur();
     return;
   }
   switch (ev.key) {
-    case "/": ev.preventDefault(); document.getElementById("q").focus(); document.getElementById("q").select(); break;
-    case "f": fit(); break;
-    case "+": case "=": zoomBy(1.25, clientW() / 2, canvas.clientHeight / 2); break;
-    case "-": zoomBy(0.8, clientW() / 2, canvas.clientHeight / 2); break;
-    case "h": document.getElementById("bhist").click(); break;
-    case "p": togglePanel(); break;
-    case "Escape": sel = null; renderSel(); readout(null); if (!raf) draw(); break;
+    case "/": ev.preventDefault(); $("gsearch").focus(); $("gsearch").select(); break;
+    case "1": showTab("browse"); break;
+    case "2": showTab("table"); break;
+    case "3": showTab("activity"); break;
+    case "4": showTab("graph"); break;
+    case "Escape": selected = null; renderEntity(); renderList(); break;
   }
 });
 
-// ---- search: prefix match first, then substring; Enter jumps and selects
-document.getElementById("q").addEventListener("keydown", (ev) => {
+$("gsearch").addEventListener("keydown", (ev) => {
   if (ev.key !== "Enter") return;
   const q = ev.target.value.trim();
   if (!q) return;
-  const cand = nodes.find((n) => n.t === q) || nodes.find((n) => n.t.startsWith(q)) || nodes.find((n) => n.t.includes(q));
+  const cand = entities().find((e) => e.uri === q)
+    || entities().find((e) => e.uri.startsWith(q))
+    || entities().find((e) => e.uri.includes(q) || labelFor(e.uri).includes(q));
   if (!cand) return toast(`✗ nothing matches “${q}”`);
-  sel = { kind: "node", t: cand.t };
-  centerOn(cand, 0.9);
-  renderSel();
-  readout(sel);
+  selectEntity(cand.uri, true);
+  ev.target.value = "";
 });
 
-// ---- toolbar
-document.getElementById("bfit").addEventListener("click", fit);
-document.getElementById("bzin").addEventListener("click", () => zoomBy(1.25, clientW() / 2, canvas.clientHeight / 2));
-document.getElementById("bzout").addEventListener("click", () => zoomBy(0.8, clientW() / 2, canvas.clientHeight / 2));
-document.getElementById("bheat").addEventListener("click", () => {
-  nodes.forEach((n) => { n.vx += (Math.random() - 0.5) * 6; n.vy += (Math.random() - 0.5) * 6; });
-  alpha = 1; fitAfterSettle = true;
-  if (!raf) raf = requestAnimationFrame(loop);
-  toast("⟳ layout shaken out — refits when settled (f to refit sooner)");
-});
-document.getElementById("bhist").addEventListener("click", (e) => {
-  showStale = !showStale;
-  e.currentTarget.setAttribute("aria-pressed", showStale);
-  buildGraph();
-  toast(showStale ? "history on — retired & superseded shown hollow" : "history off — live knowledge only");
-});
-function togglePanel() {
-  panelOpen = !panelOpen;
-  document.body.classList.toggle("nopanel", !panelOpen);
-  document.getElementById("bpanel").setAttribute("aria-pressed", panelOpen);
-  document.getElementById("code").textContent = panelOpen ? "»" : "«";
-  if (sel) fit();
-  else if (!raf) draw();
+
+const relTime = (iso) => {
+  if (!iso) return "";
+  const d = new Date(iso), now = new Date();
+  const s = Math.max(0, (now - d) / 1000);
+  if (s < 60) return "just now";
+  if (s < 3600) return `${(s / 60) | 0}m ago`;
+  if (s < 86400) return `${(s / 3600) | 0}h ago`;
+  if (s < 7 * 86400) return `${(s / 86400) | 0}d ago`;
+  const sameYear = d.getFullYear() === now.getFullYear();
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: sameYear ? undefined : "numeric" });
+};
+const shortModel = (m) => (m || "").split("/").pop().replace(/-\d.*$/, "") || "agent";
+
+function selectEntity(uri, switchTab) {
+  selected = uri;
+  localStorage.setItem("studio.entity", uri);
+  if (switchTab) showTab("browse");
+  renderList();
+  renderEntity();
 }
-document.getElementById("bpanel").addEventListener("click", togglePanel);
-document.getElementById("code").addEventListener("click", togglePanel);
 
-// ---- right panel
-const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+/* ---------- browse: sidebar list ---------- */
+function renderTypeChips() {
+  const counts = new Map();
+  for (const e of entities())
+    for (const t of typesOf(e.uri)) counts.set(t, (counts.get(t) ?? 0) + 1);
+  const box = $("typechips");
+  box.innerHTML = [...counts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([t, n]) => `<span class="chip ${typeFilter.has(t) ? "on" : ""}" data-type="${esc(t)}" title="${esc(t)}">${esc(t.replace(/^.*:/, ""))} ${n}</span>`)
+    .join("");
+  box.querySelectorAll(".chip").forEach((c) =>
+    c.addEventListener("click", () => {
+      const t = c.dataset.type;
+      typeFilter.has(t) ? typeFilter.delete(t) : typeFilter.add(t);
+      renderList();
+      c.classList.toggle("on", typeFilter.has(t));
+    }));
+}
 
-function renderSel() {
+$("efilter").addEventListener("input", (ev) => { efilter = ev.target.value.trim(); renderList(); });
+
+function renderList() {
+  const ents = entities().filter((e) => {
+    if (typeFilter.size && !typesOf(e.uri).some((t) => typeFilter.has(t))) return false;
+    if (!efilter) return true;
+    const hay = `${e.uri} ${labelFor(e.uri)}`;
+    return hay.toLowerCase().includes(efilter.toLowerCase());
+  });
+  const groups = new Map();
+  for (const e of ents) {
+    const t = typesOf(e.uri)[0] ?? "thing";
+    if (!groups.has(t)) groups.set(t, []);
+    groups.get(t).push(e);
+  }
   let html = "";
-  if (!sel) {
-    html = `<h3>nothing selected</h3><div class="kv">click a node or edge</div>`;
-  } else if (sel.kind === "node") {
-    const own = facts.filter((f) => f.s === sel.t || f.o === sel.t);
-    html += `<h3>node — ${esc(sel.t)}</h3><div class="kv">${own.length} statement${own.length === 1 ? "" : "s"}</div>`;
-    for (const f of own.slice(0, 40)) {
-      const pill = f.status === "live" ? "" : ` <span class="pill">(${f.status})</span>`;
-      html += `<div class="kv">· <a class="edge-link" data-id="${esc(f.id)}">${esc(f.s)} ${esc(f.p)} ${esc(f.o)}</a>${pill}</div>`;
-    }
-    if (own.length > 40) html += `<div class="hint">+ ${own.length - 40} more…</div>`;
-    html += `<div class="hint">click a statement for its provenance and edit actions</div>`;
-  } else {
-    const f = byId(sel.id);
-    if (!f) html = `<h3>gone</h3>`;
-    else {
-      html += `<h3>statement ${f.status === "live" ? "" : "(" + esc(f.status) + ")"}</h3>`
-        + `<div class="kv"><b>${esc(f.s)}</b></div>`
-        + `<div class="kv">${esc(f.p)}</div>`
-        + `<div class="kv"><b>${esc(f.o)}</b></div>`
-        + `<div class="kv">source: pi:entry:${f.entryIds.map(esc).join(", pi:entry:")}</div>`
-        + (f.assertedAt ? `<div class="kv">asserted: ${esc(f.assertedAt)}</div>` : "")
-        + (f.confidence ? `<div class="kv">confidence: ${esc(f.confidence)}</div>` : "")
-        + (f.model ? `<div class="kv">by: ${esc(f.model)}</div>` : "")
-        + (f.rationale ? `<div class="kv">why: ${esc(f.rationale)}</div>` : "");
-      if (f.status === "live") {
-        html += `<hr />`
-          + `<label>new object value</label><input id="eobj" value="${esc(f.o)}" />`
-          + `<button class="act" id="edot">edit value</button>`
-          + `<button class="act danger" id="hit">withdraw</button>`
-          + `<div class="hint">edit asserts the new value and retires this statement by it; withdraw self-retires — both stay in the audit trail.</div>`;
-      }
+  for (const [t, list] of [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+    html += `<div class="entgroup">${esc(t.replace(/^.*:/, ""))}</div>`;
+    for (const e of list) {
+      const lab = labelFor(e.uri);
+      const nm = lab === e.uri ? esc(e.uri) : `${esc(lab)}<div style="color:var(--dim);font:11px var(--mono);overflow:hidden;text-overflow:ellipsis">${esc(e.uri)}</div>`;
+      html += `<div class="entrow ${e.staley ? "staley" : ""} ${e.uri === selected ? "on" : ""}" data-uri="${esc(e.uri)}">
+        <span class="dot"></span><span class="nm" style="flex:1;min-width:0"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${nm}</div></span><span class="ct">${e.deg}</span>
+      </div>`;
     }
   }
-  const box = document.getElementById("selbox");
-  box.outerHTML = `<div id="selbox">${html}</div>`;
-  document.getElementById("selbox")
-    .querySelectorAll("a.edge-link")
-    .forEach((a) => a.addEventListener("click", () => {
-      sel = { kind: "edge", id: a.dataset.id };
-      const f = byId(sel.id);
-      if (f) {
-        const nd = nodes.find((n) => n.t === f.o) || nodes.find((n) => n.t === f.s);
-        if (nd && !isOffscreen(nd)) centerOn(nd);
-      }
-      renderSel();
-      readout(sel);
-      if (!raf) draw();
-    }));
-  document.getElementById("edot")?.addEventListener("click", async () => {
-    const f = byId(sel.id);
-    const newO = document.getElementById("eobj").value.trim();
-    if (!f || !newO) return;
-    await api("POST", "/api/edit", { s: f.s, p: f.p, o: f.o, newO });
-    toast(`✓ ${f.p} → edited; old statement retired, kept for audit`);
-    await load(); sel = null; renderSel();
+  if (!ents.length) html = `<div class="entgroup">nothing matches</div>`;
+  $("entlist").innerHTML = html;
+  $("entlist").querySelectorAll(".entrow").forEach((r) =>
+    r.addEventListener("click", () => selectEntity(r.dataset.uri, false)));
+}
+
+/* ---------- browse: entity page ---------- */
+const recvLine = (f) => {
+  const bits = [shortModel(f.model), relTime(f.assertedAt), `turn ${f.entryIds.map((i) => esc(i)).join(", ")}`];
+  if (f.confidence && f.confidence !== "1") bits.push(`conf ${f.confidence}`);
+  return `<div class="st-recv">${bits.map((b) => `<span>${b}</span>`).join("")}</div>`;
+};
+
+function strowHtml(f) {
+  const stale = f.status !== "live";
+  const obj = isEntity(f.o)
+    ? `<a class="term" data-uri="${esc(f.o)}">${esc(f.o)}</a>`
+    : `<span class="val">${esc(f.o)}</span>`;
+  return `<div class="strow ${stale ? "stale" : ""}" data-id="${esc(f.id)}">
+    <div class="st-top">
+      <span class="st-dot"></span>
+      <span class="trip"><span class="pred">${esc(f.p)}</span> ${obj}</span>
+      ${stale ? `<span class="st-status">${esc(f.status)}</span>` : ""}
+      <span class="st-acts">
+        ${stale ? "" : `<button data-act="edit">edit value</button><button class="withdraw" data-act="withdraw">withdraw</button>`}
+      </span>
+    </div>
+    ${recvLine(f)}
+    ${f.rationale ? `<div class="st-reason">“${esc(f.rationale)}”</div>` : ""}
+  </div>`;
+}
+
+function renderEntity() {
+  const page = $("epage");
+  if (!selected) {
+    page.innerHTML = `<div class="empty">pick an entity on the left, or press / to search</div>`;
+    return;
+  }
+  const outs = facts.filter((f) => f.s === selected);
+  const ins = facts.filter((f) => f.o === selected);
+  const label = labelFor(selected);
+  const labelLine = label !== selected ? `<div style="color:var(--dim);font:12.5px var(--mono)">“${esc(label)}”</div>` : "";
+  page.innerHTML = `
+    <h2>${esc(selected)}</h2>${labelLine}
+    <div class="typepills">${typesOf(selected).map((t) => `<span class="typepill">${esc(t)}</span>`).join("")}</div>
+    <div style="color:var(--dim);font:12px var(--sans);margin-top:8px">
+      ${outs.length} said · ${ins.length} received · ${outs.filter((f) => f.status !== "live").length + ins.filter((f) => f.status !== "live").length} in history
+    </div>
+    <div class="ep-actions">
+      <button class="btn primary" data-form="assert">＋ statement</button>
+      <button class="btn" data-form="supersede">⇄ supersede about this entity</button>
+      <button class="btn" id="focusingraph">◎ focus in graph</button>
+    </div>
+
+    <div class="inlineform" id="form-assert" hidden>
+      <h4>assert — one more thing we believe</h4>
+      <label>predicate</label><input id="fa-p" placeholder="mem:label" />
+      <label>object</label><input id="fa-o" placeholder="value or ex:entity" />
+      <label>confidence (0..1)</label><input id="fa-c" type="number" min="0" max="1" step="0.1" value="1" />
+      <div style="margin-top:10px"><button class="btn primary" id="fa-go">assert</button>
+      <button class="btn" data-formclose="assert">cancel</button></div>
+    </div>
+
+    <div class="inlineform" id="form-supersede" hidden>
+      <h4>supersede — by replaces dead</h4>
+      <label>by — the surviving thing</label><input id="fs-by" />
+      <label>dead — the thing now dead</label><input id="fs-dead" value="${esc(selected)}" />
+      <div style="margin-top:10px"><button class="btn primary" id="fs-go">tombstone</button>
+      <button class="btn" data-formclose="supersede">cancel</button></div>
+      <div class="hint" style="color:var(--dim);font:11.5px var(--sans);margin-top:8px">kept for audit, never rehydrated</div>
+    </div>
+
+    <section class="stmts"><h3>this entity says</h3>
+      ${outs.length ? outs.map(strowHtml).join("") : `<div class="hint">nothing — yet</div>`}
+    </section>
+    <section class="stmts"><h3>statements about it</h3>
+      ${ins.length ? ins.map(strowHtml).join("") : `<div class="hint">nothing incoming</div>`}
+    </section>
+    <section class="stmts ego"><h3>neighborhood</h3><canvas id="ego" width="640" height="240"></canvas></section>
+  `;
+  wireEntityActions(page);
+  drawEgo();
+}
+
+function wireEntityActions(page) {
+  page.querySelectorAll("[data-form]").forEach((b) =>
+    b.addEventListener("click", () => { $(b.dataset.form.startsWith("assert") ? "form-assert" : b.dataset.form === "supersede" ? "form-supersede" : "").hidden = false; }));
+  page.querySelectorAll("[data-formclose]").forEach((b) =>
+    b.addEventListener("click", () => { $(b.dataset.formclose === "assert" ? "form-assert" : "form-supersede").hidden = true; }));
+  $("focusingraph")?.addEventListener("click", () => { showTab("graph"); graphTab.focusOn(selected); });
+
+  $("fa-go")?.addEventListener("click", async () => {
+    const p = $("fa-p").value.trim(), o = $("fa-o").value.trim();
+    const confidence = Number($("fa-c").value);
+    if (!p || !o) return toast("✗ predicate and object are required");
+    await api("POST", "/api/add", { s: selected, p, o, confidence });
+    toast(`✓ asserted ${selected} ${p} ${o}`);
+    await load(); $("form-assert").hidden = true;
   });
-  document.getElementById("hit")?.addEventListener("click", async () => {
-    const f = byId(sel.id);
+  $("fs-go")?.addEventListener("click", async () => {
+    const by = $("fs-by").value.trim(), dead = $("fs-dead").value.trim();
+    if (!by || !dead) return toast("✗ both by and dead are required");
+    await api("POST", "/api/supersede", { by, dead });
+    toast(`✓ ${dead} tombstoned — replaced by ${by}`);
+    await load(); $("form-supersede").hidden = true;
+  });
+
+  page.querySelectorAll("a.term").forEach((a) =>
+    a.addEventListener("click", () => selectEntity(a.dataset.uri, false)));
+  page.querySelectorAll("button[data-act]").forEach((b) => {
+    const row = b.closest(".strow");
+    const f = facts.find((x) => x.id === row.dataset.id);
     if (!f) return;
-    await api("POST", "/api/remove", { s: f.s, p: f.p, o: f.o });
-    toast("✓ withdrawn — retired, kept for audit, never rehydrated");
-    await load(); sel = null; renderSel();
+    if (b.dataset.act === "withdraw") {
+      b.addEventListener("click", async () => {
+        await api("POST", "/api/remove", { s: f.s, p: f.p, o: f.o });
+        toast("✓ withdrawn — retired, kept for audit, never rehydrated");
+        await load();
+      });
+    } else if (b.dataset.act === "edit") {
+      b.addEventListener("click", () => {
+        row.outerHTML = `<div class="inlineform" data-id="${esc(f.id)}">
+          <h4>edit value — old statement retires itself</h4>
+          <label>new object</label><input id="nv" value="${esc(f.o)}" />
+          <div style="margin-top:10px"><button class="btn primary" id="nv-go">save</button>
+          <button class="btn" id="nv-no">cancel</button></div>
+        </div>`;
+        $("nv-go").addEventListener("click", async () => {
+          const newO = $("nv").value.trim();
+          if (!newO) return;
+          await api("POST", "/api/edit", { s: f.s, p: f.p, o: f.o, newO });
+          toast(`✓ ${f.p} → edited; old statement retired, kept for audit`);
+          await load();
+        });
+        $("nv-no").addEventListener("click", () => renderEntity());
+      });
+    }
   });
 }
 
-// is the node visible on screen? (for auto-centre decisions)
-function isOffscreen(nd) {
-  const s = w2s(nd);
-  return s.x < 60 || s.y < 40 || s.x > clientW() - camPanel() - 60 || s.y > canvas.clientHeight - 40;
+/* ---------- ego mini-graph: deterministic radial, the "how it connects" aid ---------- */
+function drawEgo() {
+  const c = $("ego");
+  if (!c) return;
+  const dpr = devicePixelRatio || 1;
+  const W = Math.min(640, c.parentElement.clientWidth);
+  const H = 240;
+  c.width = W * dpr; c.height = H * dpr;
+  c.style.width = W + "px"; c.style.height = H + "px";
+  const g = c.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, W, H);
+
+  const outs = facts.filter((f) => f.s === selected && f.status === "live" && isEntity(f.o));
+  const ins = facts.filter((f) => f.o === selected && f.status === "live" && isEntity(f.s));
+  const seen = new Map(); // uri -> {x, y}
+  seen.set(selected, { x: W / 2, y: H / 2 });
+  const place = (list, side) => list.slice(0, 13).forEach((f, i) => {
+    const other = side === "out" ? f.o : f.s;
+    if (seen.has(other)) return;
+    const n = Math.min(list.length, 13);
+    const spreadR = Math.min(160, H / 2 - 14);
+    const a = ((i + 0.5) / n) * (Math.PI * 0.72) + (side === "out" ? -0.36 : Math.PI - 0.36);
+    seen.set(other, { x: W / 2 + Math.cos(a) * (W * 0.32), y: H / 2 + Math.sin(a) * spreadR });
+  });
+  place(outs, "out"); place(ins, "in");
+
+  g.font = "11px ui-monospace, Menlo, monospace";
+  for (const f of [...outs, ...ins]) {
+    const other = f.s === selected ? f.o : f.s;
+    const p = seen.get(other);
+    const c0 = seen.get(selected);
+    if (!p || !c0) continue;
+    g.strokeStyle = css("--line");
+    g.beginPath(); g.moveTo(c0.x, c0.y); g.lineTo(p.x, p.y); g.stroke();
+    g.fillStyle = css("--dim");
+    g.fillText(f.p.replace(/^.*:/, ""), (c0.x + p.x) / 2 + 3, (c0.y + p.y) / 2 - 3);
+  }
+  for (const [uri, p] of seen) {
+    const self = uri === selected;
+    g.beginPath();
+    g.arc(p.x, p.y, self ? 7 : 5, 0, Math.PI * 2);
+    g.fillStyle = self ? css("--sel") : css("--live");
+    g.fill();
+    const drawUnder = p.x > W - 130;
+    g.fillStyle = self ? css("--sel") : css("--fg");
+    g.textAlign = drawUnder ? "right" : "left";
+    g.fillText(uri.length > 26 ? uri.slice(0, 24) + "…" : uri, p.x + (drawUnder ? -11 : 11), p.y + 4);
+    g.textAlign = "left";
+  }
+  c.onclick = (ev) => {
+    const r = c.getBoundingClientRect();
+    const mx = ev.clientX - r.left, my = ev.clientY - r.top;
+    for (const [uri, p] of seen) {
+      if (uri === selected) continue;
+      if ((mx - p.x) ** 2 + (my - p.y) ** 2 < 100) return selectEntity(uri, false);
+    }
+  };
 }
 
-// ---- forms
-document.getElementById("add").addEventListener("click", async () => {
-  const s = document.getElementById("ns").value.trim();
-  const p = document.getElementById("np").value.trim();
-  const o = document.getElementById("no").value.trim();
-  const confidence = Number(document.getElementById("nc").value);
-  if (!s || !p || !o) return toast("✗ s, p, o are all required");
-  await api("POST", "/api/add", { s, p, o, confidence });
-  toast(`✓ asserted ${s} ${p} ${o}`);
-  await load();
-});
-document.getElementById("sup").addEventListener("click", async () => {
-  const by = document.getElementById("sby").value.trim();
-  const dead = document.getElementById("sdead").value.trim();
-  if (!by || !dead) return toast("✗ both by and dead are required");
-  await api("POST", "/api/supersede", { by, dead });
-  toast(`✓ ${dead} tombstoned — replaced by ${by}`);
-  await load();
-});
+/* ---------- table view: the full statement grid ---------- */
+for (const chip of document.querySelectorAll("#tablecontrols .chip"))
+  chip.addEventListener("click", () => {
+    document.querySelectorAll("#tablecontrols .chip").forEach((ch) => ch.classList.remove("on"));
+    chip.classList.add("on");
+    tfStatus = chip.dataset.status;
+    renderTable();
+  });
+$("tf-text").addEventListener("input", (ev) => { tfText = ev.target.value.trim().toLowerCase(); renderTable(); });
 
-addEventListener("resize", () => { size(); if (!raf) draw(); });
-size();
+function termCell(uri, self) {
+  return isEntity(uri) ? `<a class="term" data-uri="${esc(uri)}">${esc(uri)}</a>` : `<span class="val" style="color:var(--lit)">${esc(uri)}</span>`;
+}
+
+function renderTable() {
+  const rows = facts.filter((f) => {
+    if (tfStatus === "live" && f.status !== "live") return false;
+    if (tfStatus === "stale" && f.status === "live") return false;
+    if (tfText) {
+      const hay = `${f.s} ${f.p} ${f.o} ${f.model} ${f.entryIds.join(" ")}`.toLowerCase();
+      if (!hay.includes(tfText)) return false;
+    }
+    return true;
+  }).sort((a, b) => (b.assertedAt ?? "").localeCompare(a.assertedAt ?? ""));
+  const cap = 800;
+  $("tf-count").textContent = `${Math.min(rows.length, cap)} of ${facts.length}`;
+  $("tbody").innerHTML = rows.slice(0, cap).map((f) => `<tr>
+      <td class="status-cell"><span class="srow"><span class="st-dot ${f.status === "live" ? "" : "staledot"}"></span>${f.status === "live" ? "live" : f.status}</span></td>
+      <td>${termCell(f.s)}</td><td style="color:var(--live)">${esc(f.p)}</td><td>${termCell(f.o)}</td>
+      <td style="color:var(--dim)">${f.confidence === "1" ? "" : esc(f.confidence)}</td>
+      <td style="color:var(--dim)">${esc(relTime(f.assertedAt))}</td>
+      <td style="color:var(--dim)">${esc(shortModel(f.model))} · ${f.entryIds.map((i) => esc(i)).join(",")}</td>
+    </tr>`).join("");
+  $("tbody").querySelectorAll("a.term").forEach((a) =>
+    a.addEventListener("click", () => selectEntity(a.dataset.uri, true)));
+}
+
+/* ---------- timeline: memory as activity ---------- */
+function renderTimeline() {
+  const rows = facts.filter((f) => f.assertedAt).sort((a, b) => b.assertedAt.localeCompare(a.assertedAt));
+  const byDay = new Map();
+  for (const f of rows) {
+    const d = f.assertedAt.slice(0, 10);
+    if (!byDay.has(d)) byDay.set(d, []);
+    byDay.get(d).push(f);
+  }
+  let html = "";
+  for (const [d, list] of byDay) {
+    const dd = new Date(d + "T12:00:00");
+    html += `<div class="dayhead">${dd.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric", year: "numeric" })}<span class="n">${list.length}</span></div>`;
+    html += list.map((f) => `<div class="act ${f.status === "live" ? "" : "stale"}">
+        <span class="t">${f.assertedAt.slice(11, 19)}</span><span class="st-dot"></span>
+        <span class="trip">${isEntity(f.s) ? `<a class="term" data-uri="${esc(f.s)}">${esc(f.s)}</a>` : esc(f.s)}
+          <span class="pred">${esc(f.p)}</span>
+          ${isEntity(f.o) ? `<a class="term" data-uri="${esc(f.o)}">${esc(f.o)}</a>` : `<span class="val">${esc(f.o)}</span>`}</span>
+        <span style="color:var(--dim);font:11px var(--mono)">${esc(shortModel(f.model))}</span>
+      </div>`).join("");
+  }
+  if (!rows.length) html = `<div class="hint">no timestamps recorded — assert something first</div>`;
+  $("timeline").innerHTML = html;
+  $("timeline").querySelectorAll("a.term").forEach((a) =>
+    a.addEventListener("click", () => selectEntity(a.dataset.uri, true)));
+}
+
+/* ---------- graph tab: the map view (v2 world-camera engine, demoted from
+   primary surface to orientation; node click = navigate to the entity page) ---------- */
+const graphTab = (() => {
+  const cv = $("graph"), g2 = cv.getContext("2d");
+  let nodes = [], edges = [], showStale = false;
+  let alpha = 1, raf = null, dragIdx = -1, pan = null, rest = 150, rep = 120;
+  const dragWorld = { x: 0, y: 0 };
+  const cam = { tx: 0, ty: 0, k: 1 };
+  let inited = false, built = false;
+
+  const clientW = () => cv.clientWidth, clientH = () => cv.clientHeight;
+  const w2s = (p) => ({ x: p.x * cam.k + cam.tx, y: p.y * cam.k + cam.ty });
+  function size() {
+    cv.width = clientW() * devicePixelRatio; cv.height = clientH() * devicePixelRatio;
+    g2.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+    if (!raf) draw();
+  }
+  addEventListener("resize", () => { if (inited) { size(); if (!raf) draw(); } });
+
+  function build() {
+    nodes = []; edges = [];
+    const id2 = new Map();
+    const nodeOf = (t) => {
+      if (!id2.has(t)) { id2.set(t, nodes.length); nodes.push({ t, lit: isLiteral(t), deg: 0, allStale: true, x: 0, y: 0, vx: 0, vy: 0 }); }
+      return id2.get(t);
+    };
+    for (const f of facts) {
+      if (f.status !== "live" && !showStale) continue;
+      const a = nodeOf(f.s), b = nodeOf(f.o);
+      edges.push({ fact: f, a, b });
+      nodes[a].deg++; nodes[b].deg++;
+      if (f.status === "live") { nodes[a].allStale = false; nodes[b].allStale = false; }
+    }
+    rest = nodes.length < 60 ? 150 : nodes.length < 250 ? 170 : 200;
+    rep = 0.006 * rest * rest;
+    const R = 60 + 26 * Math.sqrt(nodes.length);
+    nodes.forEach((n, i) => {
+      const r = Math.sqrt((i + 0.6) / Math.max(nodes.length, 1)), a = i * 2.399964;
+      n.x = R * r * Math.cos(a); n.y = R * r * Math.sin(a);
+    });
+    dragIdx = -1; alpha = 1; built = true;
+    if (!raf && inited) raf = requestAnimationFrame(loop);
+  }
+
+  const nodeR = (n) => 4.5 + Math.min(7.5, 2.1 * Math.sqrt(n.deg));
+  function step() {
+    let cx = 0, cy = 0;
+    for (const n of nodes) { cx += n.x; cy += n.y; }
+    cx /= Math.max(nodes.length, 1); cy /= Math.max(nodes.length, 1);
+    for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) {
+      const a = nodes[i], b = nodes[j];
+      const dx = a.x - b.x, dy = a.y - b.y, d2 = Math.max(dx * dx + dy * dy, 144);
+      const f = (rep * alpha) / d2;
+      a.vx += dx * f; a.vy += dy * f; b.vx -= dx * f; b.vy -= dy * f;
+    }
+    for (const e of edges) {
+      const a = nodes[e.a], b = nodes[e.b];
+      const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
+      const f = (d - rest) * 0.008 * alpha;
+      a.vx += (dx / d) * f; a.vy += (dy / d) * f; b.vx -= (dx / d) * f; b.vy -= (dy / d) * f;
+    }
+    for (let idx = 0; idx < nodes.length; idx++) {
+      const n = nodes[idx];
+      if (idx === dragIdx) { n.x = dragWorld.x; n.y = dragWorld.y; n.vx = 0; n.vy = 0; continue; }
+      n.vx += (cx - n.x) * 0.0012 * alpha; n.vy += (cy - n.y) * 0.0014 * alpha;
+      n.vx *= 0.85; n.vy *= 0.85;
+      n.vx = Math.max(-14, Math.min(14, n.vx)); n.vy = Math.max(-14, Math.min(14, n.vy));
+      n.x += n.vx; n.y += n.vy;
+    }
+    if (dragIdx >= 0) alpha = Math.max(alpha, 0.3);
+  }
+  function draw() {
+    g2.clearRect(0, 0, clientW(), clientH());
+    const selT = selected;
+    for (const e of edges) {
+      const a = nodes[e.a], b = nodes[e.b];
+      const on = a.t === selT || b.t === selT;
+      const stale = e.fact.status !== "live";
+      g2.strokeStyle = on ? css("--sel") : stale ? css("--stale") : css("--live");
+      g2.globalAlpha = stale && !on ? 0.35 : 0.9;
+      g2.lineWidth = on ? 2.4 : 1.2;
+      const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
+      const ux = dx / d, uy = dy / d, ra = nodeR(a), rb = nodeR(b);
+      g2.beginPath();
+      g2.moveTo(a.x + ux * (ra + 2), a.y + uy * (ra + 2));
+      g2.lineTo(b.x - ux * (rb + 8), b.y - uy * (rb + 8));
+      g2.stroke();
+      g2.beginPath();
+      g2.moveTo(b.x - ux * rb, b.y - uy * rb);
+      g2.lineTo(b.x - ux * (rb + 8) - uy * 3.6, b.y - uy * (rb + 8) + ux * 3.6);
+      g2.lineTo(b.x - ux * (rb + 8) + uy * 3.6, b.y - uy * (rb + 8) - ux * 3.6);
+      g2.closePath(); g2.fill();
+    }
+    g2.globalAlpha = 1;
+    if (cam.k > 0.3) {
+      const fs = 12 / cam.k, tr = Math.max(10, (30 / cam.k) | 0);
+      g2.font = `${fs}px ui-monospace, Menlo, monospace`;
+      for (const n of nodes) {
+        g2.beginPath();
+        g2.arc(n.x, n.y, nodeR(n) * (n.t === selT ? 1.4 : 1), 0, Math.PI * 2);
+        g2.fillStyle = n.t === selT ? css("--sel") : n.lit ? css("--lit") : css("--live");
+        if (n.allStale && showStale && n.t !== selT) { g2.globalAlpha = 0.45; g2.fill(); g2.globalAlpha = 1; }
+        else g2.fill();
+        const s = w2s(n);
+        g2.fillStyle = n.t === selT ? css("--sel") : css("--fg");
+        const label = n.t.length > tr ? n.t.slice(0, tr - 1) + "…" : n.t;
+        const flip = s.x > clientW() - 140;
+        g2.textAlign = flip ? "right" : "left";
+        g2.fillText(label, n.x + (flip ? -(nodeR(n) + 7) : nodeR(n) + 7), n.y + fs * 0.38);
+      }
+      g2.textAlign = "left";
+    }
+  }
+  function loop() {
+    step(); draw();
+    alpha += (0.001 - alpha) * 0.03;
+    raf = alpha < 0.005 ? null : requestAnimationFrame(loop);
+  }
+  function fit() {
+    if (!nodes.length) return;
+    let x0 = 1 / 0, y0 = 1 / 0, x1 = -1 / 0, y1 = -1 / 0;
+    for (const n of nodes) { x0 = Math.min(x0, n.x); y0 = Math.min(y0, n.y); x1 = Math.max(x1, n.x); y1 = Math.max(y1, n.y); }
+    const availW = clientW() - 140, availH = clientH() - 160;
+    cam.k = Math.max(0.03, Math.min(2.2, Math.min(availW / Math.max(x1 - x0, 40), availH / Math.max(y1 - y0, 40))));
+    cam.tx = clientW() / 2 - (x0 + x1) / 2 * cam.k;
+    cam.ty = clientH() / 2 - (y0 + y1) / 2 * cam.k;
+    if (!raf) draw();
+  }
+  function zoomBy(f, ax, ay) {
+    const wx = (ax - cam.tx) / cam.k, wy = (ay - cam.ty) / cam.k;
+    cam.k = Math.max(0.03, Math.min(6, cam.k * f));
+    cam.tx = ax - wx * cam.k; cam.ty = ay - wy * cam.k;
+    if (!raf) draw();
+  }
+  function pick(mx, my) {
+    const wx = (mx - cam.tx) / cam.k, wy = (my - cam.ty) / cam.k;
+    for (const n of nodes) {
+      const r = nodeR(n) + 6 / cam.k;
+      if ((n.x - wx) ** 2 + (n.y - wy) ** 2 < r * r) return n;
+    }
+    return null;
+  }
+  const evPos = (ev) => { const r = cv.getBoundingClientRect(); return { x: ev.clientX - r.left, y: ev.clientY - r.top }; };
+
+  function init() {
+    if (inited) return; inited = true;
+    build(); size();
+    cv.addEventListener("mousedown", (ev) => {
+      const p = evPos(ev), n = pick(p.x, p.y);
+      if (n) {
+        dragIdx = nodes.indexOf(n); dragWorld.x = n.x; dragWorld.y = n.y;
+      } else { pan = { sx: p.x, sy: p.y, tx: cam.tx, ty: cam.ty }; cv.classList.add("panning"); }
+    });
+    cv.addEventListener("mousemove", (ev) => {
+      const p = evPos(ev);
+      if (dragIdx >= 0) {
+        dragWorld.x = (p.x - cam.tx) / cam.k; dragWorld.y = (p.y - cam.ty) / cam.k;
+        alpha = Math.max(alpha, 0.25);
+        if (!raf) raf = requestAnimationFrame(loop);
+      } else if (pan) {
+        cam.tx = pan.tx + (p.x - pan.sx); cam.ty = pan.ty + (p.y - pan.sy);
+        if (!raf) draw();
+      } else {
+        cv.classList.toggle("pointer", !!pick(p.x, p.y));
+      }
+    });
+    addEventListener("mouseup", (ev) => {
+      if (dragIdx >= 0) dragIdx = -1;
+      if (pan) {
+        const p = evPos(ev);
+        if (Math.hypot(p.x - pan.sx, p.y - pan.sy) < 4) {
+          const n = pick(p.x, p.y);
+          if (n) { selectEntity(n.t, true); return; }
+        }
+        pan = null; cv.classList.remove("panning");
+      }
+    });
+    cv.addEventListener("wheel", (ev) => { ev.preventDefault(); const p = evPos(ev); zoomBy(Math.exp(-ev.deltaY * 0.0016), p.x, p.y); }, { passive: false });
+    $("bfit").addEventListener("click", fit);
+    $("bzin").addEventListener("click", () => zoomBy(1.25, clientW() / 2, clientH() / 2));
+    $("bzout").addEventListener("click", () => zoomBy(0.8, clientW() / 2, clientH() / 2));
+    $("bheat").addEventListener("click", () => {
+      nodes.forEach((n) => { n.vx += (Math.random() - 0.5) * 6; n.vy += (Math.random() - 0.5) * 6; });
+      alpha = 1; if (!raf) raf = requestAnimationFrame(loop);
+    });
+    $("bhist").addEventListener("click", (e) => {
+      showStale = !showStale;
+      e.currentTarget.setAttribute("aria-pressed", showStale);
+      build(); fit();
+    });
+    setTimeout(fit, 1200); // once the settle cools
+  }
+  const rebuild = () => { if (built) { build(); } };
+  const focusOn = (uri) => {
+    const n = nodes.find((x) => x.t === uri);
+    if (!n) return;
+    cam.k = Math.max(cam.k, 1.2);
+    cam.tx = clientW() / 2 - n.x * cam.k;
+    cam.ty = clientH() / 2 - n.y * cam.k;
+    if (!raf) draw();
+  };
+  return { init, fit, focusOn, rebuild };
+})();
+function renderAll() {
+  renderTypeChips();
+  renderList();
+  renderEntity();
+  renderTable();
+  renderTimeline();
+  graphTab.rebuild();
+  if (localStorage.getItem("studio.tab") === "graph") graphTab.fit();
+}
+
+/* ---------- boot ---------- */
+const savedTab = localStorage.getItem("studio.tab");
+if (savedTab && savedTab !== "browse") showTab(savedTab);
+const savedEntity = localStorage.getItem("studio.entity");
+if (savedEntity && entities().some((e) => e.uri === savedEntity)) selectEntity(savedEntity, false);
 load();
 </script>
 </body>
