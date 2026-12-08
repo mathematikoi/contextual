@@ -9,7 +9,7 @@
   body { margin: 0; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; background: #101014; color: #c0caf5; overflow: hidden; }
   #graph { position: absolute; inset: 0; }
   #panel { position: absolute; top: 0; right: 0; width: 370px; height: 100%; overflow-y: auto; background: #16161e; border-left: 1px solid #292e42; padding: 14px; }
-  #status { position: absolute; top: 10px; left: 12px; color: #565f89; }
+  #status { position: absolute; top: 10px; left: 12px; color: #565f89; pointer-events: none; }
   h3 { margin: 0 0 8px; color: var(--sel); font-size: 13px; word-break: break-all; }
   .kv { margin: 2px 0; color: #9aa5ce; word-break: break-all; }
   .kv b { color: #c0caf5; font-weight: normal; }
@@ -21,7 +21,7 @@
   label { color: #565f89; display: block; margin-top: 8px; }
   .hint { color: #565f89; margin-top: 12px; }
   hr { border: none; border-top: 1px solid #292e42; margin: 14px 0; }
-  #toast { position: absolute; bottom: 12px; left: 12px; color: var(--lit); }
+  #toast { position: absolute; bottom: 12px; left: 12px; color: var(--lit); pointer-events: none; }
   .pill { color: #565f89; }
   .pill .live { color: var(--lit); }
   a.edge-link { color: var(--live); cursor: pointer; text-decoration: underline; }
@@ -74,7 +74,10 @@ let nodes = [];   // { t, lit, x, y, vx, vy }
 let edges = [];   // { fact, a, b } node indices
 let sel = null;   // { kind: "node", t } | { kind: "edge", id }
 let showStale = false;
-const W = () => canvas.clientWidth, H = () => canvas.clientHeight;
+// physics coordinates live in the VISIBLE area only — the side panel overlays the
+// rightmost PANEL pixels, so nodes must never be clamped or pulled under it.
+const PANEL = 370, PAD = 40;
+const W = () => Math.max(320, canvas.clientWidth - PANEL), H = () => canvas.clientHeight;
 
 async function api(method, path, body) {
   const r = await fetch(path, method === "GET" ? {} : { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -86,12 +89,13 @@ async function api(method, path, body) {
 /** A term is a literal if it is not prefixed/IRI — canonical() strips the quotes. */
 const isLiteral = (t) => !/^[a-z][a-z0-9-]*:/i.test(t) && !t.startsWith("<");
 
+let rest = 130, rep = 120; // edge rest length / repulsion coefficient, rescaled per rebuild
 function buildGraph() {
   const id2node = new Map();
   const nodeOf = (t) => {
     if (!id2node.has(t)) {
       id2node.set(t, nodes.length);
-      nodes.push({ t, lit: isLiteral(t), x: W() / 2 + (Math.random() - .5) * 320, y: H() / 2 + (Math.random() - .5) * 220, vx: 0, vy: 0 });
+      nodes.push({ t, lit: isLiteral(t), x: 0, y: 0, vx: 0, vy: 0 });
     }
     return id2node.get(t);
   };
@@ -100,6 +104,19 @@ function buildGraph() {
     if (f.status !== "live" && !showStale) continue;
     edges.push({ fact: f, a: nodeOf(f.s), b: nodeOf(f.o) });
   }
+  // scale the layout so the cluster FILLS the visible area instead of bunching mid-screen
+  const perNode = Math.max((W() * H()) / Math.max(nodes.length, 1), 110 * 110);
+  rest = Math.min(300, Math.max(110, Math.sqrt(perNode) * 1.05));
+  rep = 0.006 * rest * rest; // pair equilibrium lands near 1.5 × rest
+  // sunflower placement across the whole visible ellipse, not a tight center blob
+  const rx = Math.max(60, (W() - 2 * PAD) / 2), ry = Math.max(60, (H() - 2 * PAD) / 2);
+  nodes.forEach((n, i) => {
+    const r = Math.sqrt((i + 0.6) / Math.max(nodes.length, 1));
+    const a = i * 2.399964; // golden angle
+    n.x = W() / 2 + r * rx * Math.cos(a);
+    n.y = H() / 2 + r * ry * Math.sin(a);
+  });
+  dragIdx = -1;
   alpha = 1; // rebuild: full heat, decays from here
   if (!raf) raf = requestAnimationFrame(loop);
 }
@@ -123,7 +140,7 @@ function step() {
       const a = nodes[i], b = nodes[j];
       const dx = a.x - b.x, dy = a.y - b.y;
       const d2 = Math.max(dx * dx + dy * dy, 144); // ≥ 12px: no slingshots on overlap
-      const f = (120 * alpha) / d2;
+      const f = (rep * alpha) / d2;
       a.vx += dx * f; a.vy += dy * f;
       b.vx -= dx * f; b.vy -= dy * f;
     }
@@ -132,24 +149,30 @@ function step() {
     const a = nodes[e.a], b = nodes[e.b];
     const dx = b.x - a.x, dy = b.y - a.y;
     const d = Math.sqrt(dx * dx + dy * dy) || 1;
-    const f = (d - 130) * 0.008 * alpha;
+    const f = (d - rest) * 0.008 * alpha;
     a.vx += (dx / d) * f; a.vy += (dy / d) * f;
     b.vx -= (dx / d) * f; b.vy -= (dy / d) * f;
   }
-  for (const n of nodes) {
+  for (let idx = 0; idx < nodes.length; idx++) {
+    const n = nodes[idx];
+    if (idx === dragIdx) { // dragged node is glued to the pointer; neighbors adapt
+      n.x = mouseX; n.y = mouseY; n.vx = 0; n.vy = 0;
+      continue;
+    }
     n.vx += (W() / 2 - n.x) * 0.0012 * alpha;
     n.vy += (H() / 2 - n.y) * 0.0014 * alpha;
     n.vx *= 0.85; n.vy *= 0.85;
     const vcap = 12; // px per tick, however hot the forces were
     n.vx = Math.max(-vcap, Math.min(vcap, n.vx));
     n.vy = Math.max(-vcap, Math.min(vcap, n.vy));
-    n.x = Math.max(30, Math.min(W() - 30, n.x + n.vx));
-    n.y = Math.max(20, Math.min(H() - 20, n.y + n.vy));
+    n.x = Math.max(PAD, Math.min(W() - PAD, n.x + n.vx));
+    n.y = Math.max(PAD, Math.min(H() - PAD, n.y + n.vy));
   }
+  if (dragIdx >= 0) alpha = Math.max(alpha, 0.25); // keep a light simmer while dragging
 }
 
 function draw() {
-  ctx.clearRect(0, 0, W(), H());
+  ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight); // full viewport, incl. under the panel
   for (const e of edges) {
     const a = nodes[e.a], b = nodes[e.b];
     const onEdge = sel?.kind === "edge" && sel.id === e.fact.id;
@@ -175,7 +198,11 @@ function draw() {
     ctx.fill();
     ctx.font = "12px ui-monospace, Menlo, monospace";
     ctx.fillStyle = on ? "#e0af68" : "#c0caf5";
-    ctx.fillText(n.t, n.x + 11, n.y + 4);
+    const label = n.t.length > 30 ? n.t.slice(0, 27) + "…" : n.t;
+    const flip = n.x > W() - 150; // labels near the panel edge flip to the left side
+    ctx.textAlign = flip ? "right" : "left";
+    ctx.fillText(label, n.x + (flip ? -11 : 11), n.y + 4);
+    ctx.textAlign = "left";
   }
 }
 const varOf = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -205,7 +232,33 @@ function pick(mx, my) {
   return best;
 }
 
-canvas.addEventListener("click", (ev) => { sel = pick(ev.offsetX, ev.offsetY); renderSel(); if (!raf) draw(); });
+// ---- interaction: mousedown selects; holding a node drags it (pointer-glued);
+// hover shows a pointer; after each rebuild drag state resets
+let dragIdx = -1, mouseX = 0, mouseY = 0;
+canvas.addEventListener("mousemove", (ev) => {
+  mouseX = ev.offsetX; mouseY = ev.offsetY;
+  if (dragIdx >= 0) {
+    alpha = Math.max(alpha, 0.3);
+    if (!raf) raf = requestAnimationFrame(loop);
+  } else {
+    canvas.style.cursor = pick(mouseX, mouseY) ? "pointer" : "default";
+  }
+});
+canvas.addEventListener("mousedown", (ev) => {
+  mouseX = ev.offsetX; mouseY = ev.offsetY;
+  const hit = pick(mouseX, mouseY);
+  sel = hit;
+  renderSel();
+  if (hit?.kind === "node") dragIdx = nodes.findIndex((n) => n.t === hit.t);
+  if (dragIdx >= 0) {
+    alpha = Math.max(alpha, 0.3);
+    if (!raf) raf = requestAnimationFrame(loop);
+  }
+  if (!raf) draw();
+});
+addEventListener("mouseup", () => {
+  if (dragIdx >= 0) { dragIdx = -1; canvas.style.cursor = "default"; }
+});
 
 // ---- right panel
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
