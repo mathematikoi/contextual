@@ -94,6 +94,15 @@ const CANONICAL_BODY = `{ ${SESSION_JOIN}
     MINUS { ${CHANGELOG_SCOPE} }
     ${RETIRED_MINUS}`;
 
+/** Temporal-validity MINUSes, injected when canonical() runs with asOf:
+ *  statements not yet valid (validFrom > asOf) or expired (validUntil < asOf)
+ *  are excluded — first-class validity windows, not ad-hoc predicates. */
+const WINDOW_MINUS = (asOf: string) => `
+    MINUS { ?r <${MEM}validFrom> ?vf .
+            FILTER(?vf > "${asOf}"^^<${XSD}dateTime>) }
+    MINUS { ?r <${MEM}validUntil> ?vu .
+            FILTER(?vu < "${asOf}"^^<${XSD}dateTime>) }`;
+
 function merge(rows: Record<string, string>[]): Provenance[] {
   const byTriple = new Map<string, Provenance>();
   for (const r of rows) {
@@ -114,14 +123,17 @@ function merge(rows: Record<string, string>[]): Provenance[] {
   return [...byTriple.values()];
 }
 
-export async function canonical(kb: MemStore): Promise<Provenance[]> {
+export async function canonical(kb: MemStore, opts?: { asOf?: string }): Promise<Provenance[]> {
   // MINUS + explicit reifier join: ~50x faster than FILTER NOT EXISTS with
-  // star-sugar annotations at S3 scale (see bench, 2026-12-07 probe)
+  // star-sugar annotations at S3 scale (see bench, 2026-12-07 probe);
+  // statement-retired excluded; an asOf adds the temporal-validity MINUSes
+  // (first-class windows: validFrom/validUntil).
+  const windows = opts?.asOf ? WINDOW_MINUS(opts.asOf) : "";
   return merge(
     await run(
       kb,
       `SELECT ?s ?p ?o ?e ?when ?c ?m WHERE {
-    ${CANONICAL_BODY}
+    ${CANONICAL_BODY}${windows}
   }`
     )
   );

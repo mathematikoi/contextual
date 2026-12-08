@@ -33,9 +33,10 @@ function render(f: Provenance): string {
 /** Render the KB-grounded summary: live knowledge, then retired knowledge with why. */
 export async function kbCompaction(kb: MemStore, opts?: { keptText?: string }): Promise<CompactionResult> {
   const keptText = opts?.keptText?.trim();
+  const asOf = new Date().toISOString();
   const facts = keptText
     ? await contextAbout(kb, seedsFromText(kb, keptText))
-    : await canonical(kb);
+    : await canonical(kb, { asOf });
   const retired = await stale(kb);
 
   const live = ["Decisions", "Constraints", "Tasks", "Other"]

@@ -40,6 +40,16 @@ function loadSession(): Session {
   return parseSession(readFileSync(f, "utf8"));
 }
 
+/** All sessions named on the command line, merged: the KB carries provenance
+ *  across every session it was built from. */
+function allSessionEntryIds(): Set<string> {
+  const ids = new Set<string>();
+  for (const f of args.filter((a) => a.endsWith(".jsonl"))) {
+    for (const id of parseSession(readFileSync(f, "utf8")).entryIds) ids.add(id);
+  }
+  return ids;
+}
+
 switch (cmd) {
   case "load": {
     const session = loadSession();
@@ -51,7 +61,9 @@ switch (cmd) {
   }
   case "knowledge": {
     const kb = loadKb();
-    for (const f of await canonical(kb)) console.log(`${f.s} ${f.p} ${f.o}  (pi:entry:${f.entryIds.join(", ")})`);
+    const i = args.indexOf("--as-of");
+    const facts = await canonical(kb, i >= 0 ? { asOf: args[i + 1] } : undefined);
+    for (const f of facts) console.log(`${f.s} ${f.p} ${f.o}  (pi:entry:${f.entryIds.join(", ")})`);
     break;
   }
   case "audit": {
@@ -69,8 +81,7 @@ switch (cmd) {
   }
   case "validate": {
     const kb = loadKb();
-    const session = loadSession();
-    for (const c of await validateAll(kb, session.entryIds)) {
+    for (const c of await validateAll(kb, allSessionEntryIds())) {
       console.log(`${c.ok ? "PASS" : "FAIL"} ${c.name}`);
       for (const f of c.findings) console.log(`      ${f}`);
     }

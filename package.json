@@ -17,7 +17,8 @@
   "type": "module",
   "dependencies": {
     "@comunica/query-sparql": "^5.5.1",
-    "n3": "^2.13.12"
+    "n3": "^2.13.12",
+    "shacl-engine": "^1.1.6"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

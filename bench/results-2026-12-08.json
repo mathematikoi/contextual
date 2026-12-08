@@ -1,0 +1,50 @@
+[
+  {
+    "scale": "S3/250",
+    "entities": 250,
+    "ops": {
+      "asserts": 479,
+      "supersedes": 29,
+      "total": 508
+    },
+    "store": {
+      "quads": 3585,
+      "nqBytes": 582895,
+      "serializeMs": 10,
+      "loadMs": 25,
+      "kbShaStable": true,
+      "kbSha256": "46941b81b263686c"
+    },
+    "correctness": {
+      "required": 418,
+      "completeness": 1,
+      "missingSample": [],
+      "stalenessLeaks": 0,
+      "provenanceResolvable": 418,
+      "provenanceRatio": 1,
+      "contradictionsDetected": 5,
+      "contradictionsInjected": 5,
+      "danglesDetected": 5,
+      "danglesInjected": 5,
+      "cycleOk": true
+    },
+    "latency": {
+      "assertUs": 0.103,
+      "supersedeUs": 0.082,
+      "canonicalMs": 943,
+      "canonicalWarmMs": 1100,
+      "staleMs": 122,
+      "contextAboutMs": 3276,
+      "contextAboutFacts": 433,
+      "provenanceMs": 8.803,
+      "compactionMs": 889,
+      "leakMs": 0,
+      "replayMs": 52
+    },
+    "footprint": {
+      "kbContextTokens": 4783,
+      "flatJsonControlTokens": 5501,
+      "wholeStoreTokens": 145724
+    }
+  }
+]

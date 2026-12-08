@@ -1,0 +1,59 @@
+# contextual shapes — the hard invariants of the memory KB
+# Versioned machine-readable contract: whatever writes memory (tools, extraction,
+# studio, humans) gets validated identically. Soft parameters (confidence floor,
+# predicate allowlist) deliberately live as DATA in the KB (mem:Rule / ex:rule/*
+# statements, changeable through receipt-ed memory writes) — NOT here; the hard
+# invariants below are the trust boundary and are not model-editable.
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix mem: <https://contextual.project/ns/mem#> .
+@prefix pi: <https://contextual.project/ns/pi#> .
+
+# 1. annotate-everything: every reifier node (subject of rdf:reifies) carries
+#    complete provenance metadata. This is what canonical() joins require.
+mem:AnnotationShape a sh:NodeShape ;
+  sh:targetSubjectsOf rdf:reifies ;
+  sh:property [
+    sh:path mem:extractedFrom ;
+    sh:datatype xsd:string ;
+    sh:pattern "^pi:entry:" ;
+    sh:minCount 1 ;
+    # no maxCount: multi-provenance is intended — a statement re-asserted or
+    # retired by a later turn legitimately carries multiple receipts.
+  ] ;
+  sh:property [
+    sh:path mem:assertedAt ;
+    sh:datatype xsd:dateTime ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+  ] ;
+  sh:property [
+    sh:path mem:confidence ;
+    sh:datatype xsd:decimal ;
+    sh:minInclusive 0 ;
+    sh:maxInclusive 1 ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+  ] ;
+  sh:property [ sh:path mem:validFrom ; sh:datatype xsd:dateTime ; sh:maxCount 1 ] ;
+  sh:property [ sh:path mem:validUntil ; sh:datatype xsd:dateTime ; sh:maxCount 1 ] ;
+  sh:property [ sh:path mem:retiredBy ; sh:nodeKind sh:IRI ; sh:maxCount 1 ] .
+
+# 2. disjointness: an entity cannot be both a Decision and a Constraint
+mem:DecisionShape a sh:NodeShape ;
+  sh:targetClass mem:Decision ;
+  sh:not [
+    sh:property [
+      sh:path rdf:type ;
+      sh:hasValue mem:Constraint ;
+    ] ;
+  ] .
+
+# 3. quarantine bookkeeping: every proposal record must be complete
+mem:QuarantineRecordShape a sh:NodeShape ;
+  sh:targetSubjectsOf mem:qs ;
+  sh:property [ sh:path mem:disposedAs ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path mem:fromRun ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path mem:extractedFrom ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path mem:confidence ; sh:datatype xsd:string ; sh:maxCount 1 ] .

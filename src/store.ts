@@ -29,6 +29,10 @@ export interface AssertInput extends TriplePart {
   entryId: string;
   model?: string;
   confidence?: number;
+  /** Validity window (first-class temporal truth): the statement holds from
+   *  validFrom until validUntil. Absent = always-from-until-superseded. */
+  validFrom?: string; // ISO dateTime
+  validUntil?: string; // ISO dateTime
 }
 
 export interface SupersedeInput {
@@ -113,7 +117,7 @@ export class MemStore {
     s: string,
     p: string,
     o: string,
-    meta: { entryId: string; model?: string; confidence: number; rationale?: string }
+    meta: { entryId: string; model?: string; confidence: number; rationale?: string; validFrom?: string; validUntil?: string }
   ) {
     // explicit reifier URI, no blank nodes: the n3 writer renames blank nodes
     // on every save, which would break save→load→save identity.
@@ -129,6 +133,8 @@ export class MemStore {
       `mem:confidence "${meta.confidence}"^^xsd:decimal`,
     ];
     if (meta.model) lines.push(`mem:model "${meta.model.replace(/"/g, '\\"')}"`);
+    if (meta.validFrom) lines.push(`mem:validFrom "${meta.validFrom}"^^xsd:dateTime`);
+    if (meta.validUntil) lines.push(`mem:validUntil "${meta.validUntil}"^^xsd:dateTime`);
     if (meta.rationale) lines.push(`mem:rationale ${JSON.stringify(meta.rationale)}`);
     const head = lines[0];
     const rest = lines.slice(1).join(" ;\n    ");
@@ -173,6 +179,8 @@ export class MemStore {
         entryId: input.entryId,
         model: input.model,
         confidence: input.confidence ?? 1.0,
+        validFrom: input.validFrom,
+        validUntil: input.validUntil,
       })
     );
     this.markEntry(input.session, input.entryId);

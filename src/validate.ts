@@ -5,10 +5,16 @@
  *  - staleLeak          : a generated context rehydrating a superseded fact
  *  - supersedeCycle     : cycles in the supersedes+ graph (tombstone sanity)
  */
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { Validator } from "shacl-engine";
 import type { Provenance } from "./queries.js";
 import { canonical, extractedBy, stale } from "./queries.js";
 import type { MemStore } from "./store.js";
+import { DataFactory, Parser, Store } from "n3";
 import { MEM, PI } from "./vocab.js";
+
+const { namedNode: asNN } = DataFactory;
 
 export interface Check {
   name: string;
@@ -83,6 +89,21 @@ export function supersedeCycle(kb: MemStore): Check {
   return { name: "supersede-cycle", ok: findings.length === 0, findings };
 }
 
+/** The SHACL shapes contract: hard invariants checked by a standard engine
+ *  (shapes.ttl is the versioned, machine-readable contract; the annotate-
+ *  everything minimums, disjointness, and quarantine record completeness are
+ *  shared by every writer — tools, extraction, studio, humans). */
+export async function shaclValidation(kb: MemStore, shapesFile = path.join(process.cwd(), "shapes.ttl")): Promise<Check> {
+  const shapes = new Store();
+  for (const q of new Parser().parse(readFileSync(shapesFile, "utf8")) as never[]) shapes.add(q);
+  const report: any = await new Validator(shapes as never, { factory: DataFactory as never }).validate({ dataset: kb.store as never });
+  const findings: string[] = (report.results ?? []).map(
+    (r: any) => `${String(r.focusNode?.value ?? "?").split("#").pop()} on ${String(r.path?.value ?? "?").split("#").pop()}${(r.messages ?? [])[0]?.value ? ` — ${(r.messages ?? [])[0].value}` : ""}`
+  );
+  void asNN;
+  return { name: "shacl shapes contract (hard invariants)", ok: Boolean(report.conforms), findings };
+}
+
 /** Convenience: run all checks that need only the KB plus a session. */
 export async function validateAll(kb: MemStore, sessionEntryIds: Set<string>): Promise<Check[]> {
   const contextFacts = await canonical(kb);
@@ -92,6 +113,7 @@ export async function validateAll(kb: MemStore, sessionEntryIds: Set<string>): P
     disjointViolation(kb),
     staleLeak(contextFacts, staleFacts),
     supersedeCycle(kb),
+    await shaclValidation(kb),
   ];
 }
 

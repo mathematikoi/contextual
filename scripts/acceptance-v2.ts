@@ -104,6 +104,53 @@ const { sha256: a1 } = await kb.serialize();
 const { sha256: a2 } = await rt.serialize();
 check("V2-8 save→load→save stability", a1 === a2, `${a1} / ${a2}`);
 
+// V2-9/V2-10: first-class validity windows
+const future = new Date(Date.now() + 86_400_000).toISOString();
+kb.assert({ session: "2026-12-07_contextual-kickoff", entryId: "0a000016", s: "ex:upcoming-feature", p: "a", o: "mem:Task", model: "window-test", validFrom: future });
+kb.assert({ session: "2026-12-07_contextual-kickoff", entryId: "0a000016", s: "ex:expired-feature", p: "a", o: "mem:Task", model: "window-test", validUntil: "2020-01-01T00:00:00.000Z" });
+
+const nowFacts = await canonical(kb, { asOf: new Date().toISOString() });
+const later = new Date(Date.now() + 90_000_000).toISOString();
+const laterFacts = await canonical(kb, { asOf: later });
+check(
+  "V2-9 validity windows",
+  !nowFacts.some((f) => f.s === "ex:upcoming-feature") &&
+    !nowFacts.some((f) => f.s === "ex:expired-feature") &&
+    laterFacts.some((f) => f.s === "ex:upcoming-feature") &&
+    !laterFacts.some((f) => f.s === "ex:expired-feature"),
+  "future hidden now, visible after validFrom; expired gone at any asOf"
+);
+
+// V2-10: the SHACL contract fires on violation like the TS arm does
+const { shaclValidation } = await import("../src/validate.js");
+const shaclClean = await shaclValidation(kb);
+check("V2-10a clean KB conforms to shapes", shaclClean.ok);
+const badKb2 = replay(new MemStore(), session).kb;
+badKb2.assert({ session: session.header.id as string, entryId: "0a000002", s: "ex:use-rdf-star", p: "a", o: "mem:Constraint", model: "test" });
+const shaclBad = await shaclValidation(badKb2);
+check("V2-10b shapes flag contradiction", !shaclBad.ok && shaclBad.findings.length >= 1, shaclBad.findings[0]);
+
+// V2-11: soft rules are data — receipt-ed writes reconfigure the gate
+const { runExtraction: reextract } = await import("../src/extract.js");
+const before07 = await reextract(new MemStore(), {
+  session: session.header.id as string,
+  entryIds: session.entryIds,
+  candidates: [{ s: "ex:borderline-fact", p: "a", o: "mem:Task", fromEntryId: "0a000010", confidence: 0.5 }],
+  extractorName: "rule-test",
+});
+check("V2-11a 0.5 confidence rejects at default floor 0.7", before07.rejected === 1);
+const ruleKb = replay(new MemStore(), session).kb;
+ruleKb.assert({ session: "rules", entryId: "0a000002", s: "https://contextual.project/ns/ex#rule/confidence-floor", p: "a", o: "mem:Rule", model: "rule-test" });
+ruleKb.assert({ session: "rules", entryId: "0a000002", s: "https://contextual.project/ns/ex#rule/confidence-floor", p: "mem:value", o: "\"0.4\"", model: "rule-test" });
+// value is a literal — ruleValue parses Number(object.value)
+const after04 = await reextract(ruleKb, {
+  session: session.header.id as string,
+  entryIds: session.entryIds,
+  candidates: [{ s: "ex:borderline-fact", p: "a", o: "mem:Task", fromEntryId: "0a000010", confidence: 0.5 }],
+  extractorName: "rule-test",
+});
+check("V2-11b same candidate promotes after receipt-ed rule change", after04.promoted === 1);
+
 console.log(`\nrun: promoted=${report.promoted} valueUpdated=${report.valueUpdated} duplicate=${report.duplicate} rejected=${report.rejected}`);
 console.log(failures === 0 ? "ACCEPTANCE V2 PASSED" : `ACCEPTANCE V2 FAILED (${failures})`);
 process.exit(failures === 0 ? 0 : 1);
