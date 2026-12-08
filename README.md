@@ -2,6 +2,23 @@
 
 An experimental memory implementation for the [pi](https://github.com/earendil-works/pi) coding-agent harness, built on semantic-web technologies. The bet: a project-scoped RDF knowledge base of typed, RDF-star-provenance-carrying statements makes context compaction **targeted** and memory traceability **auditable** — in ways flat LLM summaries and vector recall are not.
 
+## Quickstart
+
+```bash
+# as a pi package (extension + tools + compaction + rehydration)
+pi install github:mathematikoi/contextual
+CONTEXTUAL_EXTRACT=on pi        # background extraction, gated (default off)
+
+# CLI (after npm install / npm link)
+ctx knowledge                   # what memory holds, each fact citing its turn
+ctx why <subject>               # the receipts, narrated
+ctx validate <session.jsonl>    # five audit arms incl. SHACL contract
+ctx studio                      # visual graph editor
+```
+
+Requires a configured model provider (extraction uses the session model).
+Memory lives in `.pi/memory/` per project — line-oriented N-Quads, git-diffable.
+
 ## Layout
 
 ```

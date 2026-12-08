@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>contextual — memory your coding agent can explain</title>
+<meta name="description" content="An RDF-star memory layer for the pi coding-agent harness. Every fact carries a receipt back to the conversation that produced it." />
+<style>
+  :root {
+    --bg: #0c0f12; --fg: #e8e6e1; --dim: #9aa3a8; --accent: #5ad4b0; --amber: #e6b45a; --card: #14181d; --line: #232a31;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--fg); font: 16px/1.65 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 0 24px; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code { font-family: var(--mono); font-size: .92em; background: #1a1f25; padding: 2px 6px; border-radius: 4px; }
+  pre { background: #10141a; border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; overflow-x: auto; font-family: var(--mono); font-size: 13.5px; line-height: 1.55; }
+  pre .c { color: var(--dim); }
+  pre .k { color: var(--accent); }
+  pre .a { color: var(--amber); }
+  section { padding: 56px 0; border-top: 1px solid var(--line); }
+  h1 { font-size: 40px; line-height: 1.15; letter-spacing: -0.5px; margin-bottom: 18px; }
+  h2 { font-size: 24px; margin-bottom: 14px; }
+  h3 { font-size: 16px; color: var(--accent); margin: 22px 0 8px; font-family: var(--mono); text-transform: uppercase; letter-spacing: 1px; }
+  p { margin-bottom: 14px; color: #cfd4d8; }
+  .hero { padding: 92px 0 64px; text-align: center; }
+  .hero .tag { font-family: var(--mono); color: var(--dim); font-size: 13px; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 22px; }
+  .hero p.lede { font-size: 19px; color: #c9ced3; max-width: 640px; margin: 0 auto 26px; }
+  .pillars { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; margin: 34px 0 10px; }
+  .pill { background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 8px 16px; font-size: 13.5px; color: var(--dim); }
+  .pill b { color: var(--fg); font-weight: 600; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; margin-top: 22px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px 22px; }
+  .card h4 { font-size: 15px; margin-bottom: 8px; color: var(--fg); }
+  .card p { font-size: 14px; color: var(--dim); margin: 0; }
+  table { width: 100%; border-collapse: collapse; margin-top: 18px; font-size: 14.5px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+  th { color: var(--dim); font-weight: 500; font-size: 13px; text-transform: uppercase; letter-spacing: .6px; }
+  td.num { font-family: var(--mono); }
+  .good { color: var(--accent); } .bad { color: #e67e7e; } .warn { color: var(--amber); }
+  footer { padding: 42px 0 64px; color: var(--dim); font-size: 13.5px; border-top: 1px solid var(--line); text-align: center; }
+  .muted { color: var(--dim); font-size: 14px; }
+  .two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 28px; align-items: start; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="hero">
+    <div class="tag">a memory layer for the <a href="https://github.com/earendil-works/pi" rel="noopener">pi</a> coding-agent harness</div>
+    <h1>Memory your coding agent<br/>can <span style="color:var(--accent)">explain</span>.</h1>
+    <p class="lede">contextual is an RDF-star knowledge base your agent writes to as it works — every fact carries a <b>receipt</b> back to the exact conversation turn that produced it. Query it, audit it, correct it surgically. Never deleted, always explainable.</p>
+    <div class="pillars">
+      <div class="pill"><b>selective</b> — compaction draws from queries, not prose</div>
+      <div class="pill"><b>auditable</b> — fact → origin turn, both directions</div>
+      <div class="pill"><b>surgical</b> — supersede, retire, time-window, reconfigure</div>
+    </div>
+  </div>
+</div>
+
+<section><div class="wrap">
+  <h2>Install</h2>
+  <p class="muted">Works as a pi extension. Requires a configured model provider; extraction is opt-in via the <code>CONTEXTUAL_EXTRACT=on</code> environment flag.</p>
+  <pre><span class="c"># inside your project</span>
+pi install <span class="k">github:mathematikoi/contextual</span>
+
+<span class="c"># turn on background extraction (proposals are quarantined and gated;
+# nothing enters memory without a resolvable receipt)</span>
+CONTEXTUAL_EXTRACT=on pi
+
+<span class="c"># or use the CLI while it's running</span>
+ctx why &lt;subject&gt;      <span class="c"># receipts, narrated</span>
+ctx knowledge         <span class="c"># what the memory currently holds</span>
+ctx studio            <span class="c"># visual graph editor</span></pre>
+</div></section>
+
+<section><div class="wrap">
+  <h2>The premise, in plain words</h2>
+  <p>A coding agent's whole working day lives on one whiteboard with limited room. When it fills, existing tools ask the model to rewrite everything into a paragraph — forgetful, resurrective, and once summarized away, <i>impossible to check</i>.</p>
+  <p>contextual keeps a second record instead: a structured <b>ledger</b> the agent writes to deliberately — small sentences ("this approach — is a — decision"), each with a receipt saying which original turn it came from. When the whiteboard must be cleared, the ledger is queried for what's still true; obsolete facts are retired, never deleted. You can ask <i>why do we believe this?</i> and trace it, in three hops, to your own words:</p>
+  <pre><span class="c">$ ctx why ex:user</span>
+=== ex:user — canonical (live knowledge)
+  - rdf:type mem:Human   — live · pi:entry:9a428267 · conf 1
+  - <span class="a">ex:age 17</span>            — live · agent-authored · <span class="k">pi:entry:cf1c12d9</span> · conf 1
+  - ex:name Mbark Erras  — live · pi:entry:a0c677d1 · conf 1
+
+<span class="c"># follow the receipt: entry cf1c12d9 is a memory.assert call,</span>
+<span class="c"># one turn after the user's sentence:</span>
+user: <span class="k">"i am 17 years old"</span></pre>
+  <p class="muted">That chain — fact → receipt → origin sentence — is the product. It works on real memory about real you, and it settles disputes: when a maintainer suspected the "age 17" fact had seeped in from a riddle, the receipts proved it had come straight from the user, in under a minute.</p>
+</div></section>
+
+<section><div class="wrap">
+  <h2>How it fits together</h2>
+  <div class="two-col">
+    <div>
+      <h3>Raw archive</h3>
+      <p>The session files pi already keeps — complete, immutable, append-only. Nothing is ever destroyed; ground truth for every audit.</p>
+      <h3>The ledger</h3>
+      <p>An RDF knowledge base of typed statements with RDF-star provenance: who wrote it, when, from which turn, at what confidence. Superseded facts get tombstones instead of deletion. Rules can be reconfigured <i>as data</i> — receipt-ed like everything else.</p>
+      <h3>The librarian</h3>
+      <p><code>memory.query</code> exposes SPARQL over the ledger, and hybrid answering reaches into the raw archive at turn-level granularity, quote-first: the ledger's structure aims the search, the sessions are the ground truth.</p>
+    </div>
+    <div>
+      <h3>Two write paths</h3>
+      <p><b>Deliberate</b>: the model calls <code>memory.assert</code> / <code>memory.supersede</code> — high precision, exact provenance. <b>Background extraction</b>: at idle, a careful pass proposes candidate statements; they land only in a quarantine graph, and mechanical gates (provenance must resolve, schema must hold, no ontology contradictions) decide promotion. Every rejection is recorded with its reason.</p>
+      <h3>Hard contracts</h3>
+      <p>A SHACL shapes file validates every writer — the annotate-everything and disjointness invariants are machine-checked, so the ledger cannot be silently corrupted, whatever writes to it.</p>
+    </div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>What we tested — and published anyway</h2>
+  <p>On the public LongMemEval benchmark, we ran five configurations against the "re-read everything" baseline. The honest numbers:</p>
+  <table>
+    <tr><th>configuration</th><th>ledger alone</th><th>hybrid (ledger + retrieval)</th><th>full re-read</th><th></th></tr>
+    <tr><td>fast, shallow extraction</td><td class="num bad">0/6</td><td class="num">—</td><td class="num">3/6</td><td class="bad">recall dies at write time</td></tr>
+    <tr><td>fast + machine format contract</td><td class="num bad">0/6</td><td class="num">—</td><td class="num">2/6</td><td class="warn">cleanliness ≠ recall</td></tr>
+    <tr><td>careful extraction</td><td class="num">2/6</td><td class="num">—</td><td class="num">4/6</td><td class="muted">care closes most of the gap</td></tr>
+    <tr><td>fully armed (careful + contract + ledger-in-view)</td><td class="num">1/4</td><td class="num">—</td><td class="num">3/4</td><td class="muted">semantic-only is not enough</td></tr>
+    <tr><td>+ hybrid answering, chunk retrieval, quote-first</td><td class="num muted">—</td><td class="num good">= re-read</td><td class="num">= hybrid</td><td class="good">parity at ~1/60 of the reading, with receipts + citations + update resolution the re-reader doesn't have</td></tr>
+  </table>
+  <p class="muted">Full artifacts, run logs, and pre-registered predictions live in the repository under <code>bench/</code>. We believe systems research that only shows wins isn't research.</p>
+</div></section>
+
+<section><div class="wrap">
+  <h2>Commands</h2>
+  <div class="grid">
+    <div class="card"><h4>ctx knowledge [--as-of]</h4><p>what the memory holds — every fact cites its source turn; <code>--as-of</code> time-travels via validity windows</p></div>
+    <div class="card"><h4>ctx why &lt;subject&gt;</h4><p>receipts narrated: status, authorship, origin turns, replacement chains, extraction proposals with rejection reasons</p></div>
+    <div class="card"><h4>ctx audit [s p o]</h4><p>live vs stale ledger dump with provenance; or the full provenance of one fact</p></div>
+    <div class="card"><h4>ctx validate &lt;sessions…&gt;</h4><p>five audit arms: dangling provenance, ontology contradictions, stale-leak, cycles, SHACL contract</p></div>
+    <div class="card"><h4>ctx compact &lt;session&gt;</h4><p>KB-grounded compaction next to pi's default — every surviving fact cited, supersession proven, machine-checkable</p></div>
+    <div class="card"><h4>ctx studio</h4><p>a local visual graph editor over the whole ledger; every edit goes through the same receipt-ed write path</p></div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>Under the hood</h2>
+  <p class="muted">Standards-first on purpose — your memory is inspectable and portable, not a proprietary blob: RDF / RDF-star (provenance), named graphs per session, SPARQL via Comunica, SHACL contracts, line-oriented N-Quads that diff cleanly in git ("memory as source" — review what any session taught your agent, commit by commit). Built on n3.js and shacl-engine.</p>
+</div></section>
+
+<footer>
+  <div class="wrap">
+    <p style="margin-bottom:10px"><a href="https://github.com/mathematikoi/contextual">github.com/mathematikoi/contextual</a> · MIT · built by <a href="https://mathematikoi.co">mathematikoi</a></p>
+    <p class="muted">Before installation and use, review the code (extensions run with your permissions). Memory is powerful — that's why every fact here shows its receipt.</p>
+  </div>
+</footer>
+
+</body>
+</html>

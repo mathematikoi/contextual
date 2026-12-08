@@ -1,7 +1,7 @@
 {
-  "name": "contextual",
+  "name": "contextual-memory",
   "version": "0.0.1",
-  "description": "",
+  "description": "RDF-star memory layer for the pi coding-agent harness: every fact carries a receipt back to the conversation that produced it.",
   "main": "dist/cli.js",
   "scripts": {
     "test": "npm run acceptance",
@@ -11,9 +11,20 @@
     "demo": "tsx src/cli.ts compact fixtures/session.jsonl",
     "bench": "tsx scripts/bench.ts"
   },
-  "keywords": [],
+  "keywords": [
+    "llm",
+    "memory",
+    "pi",
+    "coding-agent",
+    "rdf",
+    "rdf-star",
+    "knowledge-graph",
+    "provenance",
+    "audit",
+    "compaction"
+  ],
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "type": "module",
   "dependencies": {
     "@comunica/query-sparql": "^5.5.1",
@@ -27,5 +38,23 @@
   },
   "bin": {
     "ctx": "./dist/cli.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "github:mathematikoi/contextual"
+  },
+  "homepage": "https://mathematikoi.github.io/contextual/",
+  "files": [
+    "dist",
+    "src",
+    ".pi/extensions",
+    "shapes.ttl",
+    "LICENSE",
+    "README.md"
+  ],
+  "pi": {
+    "extensions": [
+      "./.pi/extensions/contextual.ts"
+    ]
   }
 }
