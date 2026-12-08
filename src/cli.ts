@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 /**
  * Headless CLI — the PoC demos without pi and without API keys:
  *   contextual load <session.jsonl>   replay memory calls into .pi/memory
