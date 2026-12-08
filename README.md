@@ -2,8 +2,6 @@
 
 An experimental memory implementation for the [pi](https://github.com/earendil-works/pi) coding-agent harness, built on semantic-web technologies. The bet: a project-scoped RDF knowledge base of typed, RDF-star-provenance-carrying statements makes context compaction **targeted** and memory traceability **auditable** — in ways flat LLM summaries and vector recall are not.
 
-A **shared-knowledge direction** for agentic software factories (collaborative authoring, review workflows, volatility/epistemic-status metadata, portable knowledge bundles) is drafted in [docs/v3-shared-knowledge.md](docs/v3-shared-knowledge.md).
-
 ## Quickstart
 
 ```bash
