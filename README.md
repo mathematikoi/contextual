@@ -2,6 +2,8 @@
 
 An experimental memory implementation for the [pi](https://github.com/earendil-works/pi) coding-agent harness, built on semantic-web technologies. The bet: a project-scoped RDF knowledge base of typed, RDF-star-provenance-carrying statements makes context compaction **targeted** and memory traceability **auditable** — in ways flat LLM summaries and vector recall are not.
 
+Sharing knowledge across agents and projects is the downstream **[contextual-hub](https://github.com/mathematikoi/contextual-hub)** (spec ratified; M1 next).
+
 ## Quickstart
 
 ```bash
