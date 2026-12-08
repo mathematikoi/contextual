@@ -1,0 +1,8 @@
+extraction effort: high + json_schema + ledger-in-view (consolidation) (answering/judging stay at low)
+loaded 500 records; selecting up to 1 per type, max 1
+types in run: multi-session
+
+=== [1/1] 0a995998 (multi-session) ===
+Q: How many items of clothing do I need to pick up or return from a store? | gold: 3
+windows: 24 (turns: 484)
+  window 1/24: +0 promoted, 0 rejected

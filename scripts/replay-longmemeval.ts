@@ -17,7 +17,7 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { execSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { runExtraction, type Candidate } from "../src/extract.js";
-import { canonical } from "../src/queries.js";
+import { canonical, stale } from "../src/queries.js";
 import { MemStore } from "../src/store.js";
 
 const API = "https://inference.hetzner.com/v1/chat/completions";
@@ -32,8 +32,9 @@ const eIdx = args.indexOf("--effort");
 const EFFORT = eIdx >= 0 ? args[eIdx + 1] : "low";
 const USE_SCHEMA = args.includes("--schema");
 const MIV = args.includes("--memory-in-view"); // ledger-in-view extraction: the consolidation pass
+const HYBRID = args.includes("--hybrid"); // hybrid answering: ledger (current+history) + entity-expanded retrieval
 const tagIdx = args.indexOf("--tag");
-const TAG = tagIdx >= 0 ? args[tagIdx + 1] : `${EFFORT}${USE_SCHEMA ? "-schema" : ""}${MIV ? "-miv" : ""}`;
+const TAG = tagIdx >= 0 ? args[tagIdx + 1] : `${EFFORT}${USE_SCHEMA ? "-schema" : ""}${MIV ? "-miv" : ""}${HYBRID ? "-hybrid" : ""}`;
 console.log(`extraction effort: ${EFFORT}${USE_SCHEMA ? " + json_schema" : ""}${MIV ? " + ledger-in-view (consolidation)" : ""} (answering/judging stay at low)`);
 const MAX_WINDOWS = wi >= 0 ? Number(args[wi + 1]) || 999999 : 999999; // NaN-proof
 
@@ -203,6 +204,49 @@ async function judge(gold: string, candidateAnswer: string): Promise<{ verdict: 
   }
 }
 
+const STOP = new Set(["the", "and", "for", "was", "what", "did", "does", "you", "your", "how", "when", "where", "which", "with", "have", "has", "had", "that", "this", "from", "about", "their", "then", "are", "not", "can", "could", "would", "should", "who", "why", "will", "been", "were", "his", "her", "its"]);
+
+/** Query expansion: question terms + ledger entities linked to them (the
+ *  structural advantage — relations widen the retrieval net). */
+function expandQueryTerms(question: string, facts: { s: string; p: string; o: string }[]): Set<string> {
+  const terms = new Set<string>();
+  const addWords = (text: string) => {
+    for (const w of text.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/)) {
+      if (w.length > 2 && !STOP.has(w)) terms.add(w);
+    }
+  };
+  addWords(question);
+  for (const f of facts) {
+    const line = `${f.s} ${f.p} ${f.o}`.toLowerCase();
+    if ([...terms].some((t) => line.includes(t))) {
+      addWords(`${f.s.replace(/^(ex|mem):/, "").replace(/-/g, " ")} ${String(f.o).replace(/^"|"$/g, "")}`);
+    }
+  }
+  return terms;
+}
+
+function retrieveSessions(rec: Record, terms: Set<string>, budgetChars: number): string {
+  const scored = rec.haystack_sessions.map((sess, i) => {
+    const lower = sess.map((t) => t.content).join(" ").toLowerCase();
+    let score = 0;
+    for (const t of terms) score += lower.split(t).length - 1;
+    return { i, score };
+  });
+  scored.sort((a, b) => b.score - a.score);
+  const picked: number[] = [];
+  let chars = 0;
+  for (const s of scored) {
+    if (s.score === 0) continue;
+    picked.push(s.i);
+    chars += rec.haystack_sessions[s.i].map((t: Turn) => t.content).join(" ").length;
+    if (chars > budgetChars) break;
+  }
+  return picked.map((i) => {
+    const text = rec.haystack_sessions[i].map((t) => `${t.role}: ${t.content}`).join("\n");
+    return `# session ${i}\n${text}`;
+  }).join("\n\n");
+}
+
 interface RunResult {
   question_id: string;
   question_type: string;
@@ -211,6 +255,8 @@ interface RunResult {
   extraction: { windows: number; candidates: number; promoted: number; valueUpdated: number; duplicate: number; rejected: number; reasons: Record<string, number>; canonicalFacts: number };
   memoryAnswer?: string;
   memoryVerdict?: string;
+  hybridAnswer?: string;
+  hybridVerdict?: string;
   transcriptAnswer?: string;
   transcriptVerdict?: string;
 }
@@ -278,6 +324,33 @@ for (const [ri, rec] of chosen.entries()) {
   const transcriptText = rec.haystack_sessions
     .map((s, si) => s.map((t, ti) => `[id:${turnId(t, si * 1000 + ti)}] ${t.role}: ${t.content}`).join("\n"))
     .join("\n");
+  // hybrid arm — the supremacy claim: ledger (current + superseded history +
+  // receipts) + entity-expanded retrieval over raw sessions, one query surface
+  let hybridAnswer = "";
+  let hv: { verdict: string; why: string } | undefined;
+  if (HYBRID) {
+    const deadFacts = await stale(kb);
+    const terms = expandQueryTerms(rec.question, facts as never as { s: string; p: string; o: string }[]);
+    const retrieved = retrieveSessions(rec, terms, 60_000);
+    hybridAnswer = await llm(
+      `You are answering with two sources, in priority order.
+<ledger-current> structured memory, current truth:
+${facts.length ? renderFacts(facts) : "(nothing applicable)"}
+</ledger-current>
+<ledger-history> superseded/retired statements — true only as of their time; when current memory supersedes one of these, the CURRENT one wins:
+${deadFacts.length ? deadFacts.map((f: any) => `- ${f.s} ${f.p} ${f.o} (superseded/retired)`).join("\n") : "(none)"}
+</ledger-history>
+<retrieved-sessions> raw transcript slices selected for this question:
+${retrieved || "(no sessions matched the question terms)"}
+</retrieved-sessions>
+Question: ${rec.question}
+Answer in one short sentence. Resolve recency via the ledger's current-vs-history when present; otherwise use the sessions.`,
+      16384
+    );
+    hv = await judge(goldOf(rec), hybridAnswer);
+    console.log(`hybrid:    [${hv.verdict}] ${hybridAnswer.slice(0, 100)}`);
+  }
+
   const transcriptAnswer = MAX_WINDOWS < 999999 ? "(skipped in capped dry-run)" : await llm(
     `Answer the question from the transcript below, in one short sentence.\nQuestion: ${rec.question}\n\n<transcript>\n${transcriptText.slice(-900_000)}\n</transcript>`,
     16384
@@ -304,6 +377,8 @@ for (const [ri, rec] of chosen.entries()) {
     },
     memoryAnswer,
     memoryVerdict: mv.verdict,
+    hybridAnswer,
+    hybridVerdict: hv?.verdict,
     transcriptAnswer,
     transcriptVerdict: tv.verdict,
   });
@@ -330,12 +405,13 @@ const agg = results.reduce(
     a.rejected += r.extraction.rejected;
     a.facts += r.extraction.canonicalFacts;
     if (["hit", "partial"].includes(r.memoryVerdict ?? "")) a.memOK++;
+    if (["hit", "partial"].includes(r.hybridVerdict ?? "")) a.hybOK = (a.hybOK ?? 0) + 1;
     if (["hit", "partial"].includes(r.transcriptVerdict ?? "")) a.trOK++;
     a.n++;
     return a;
   },
-  { candidates: 0, promoted: 0, rejected: 0, facts: 0, memOK: 0, trOK: 0, n: 0 }
+  { candidates: 0, promoted: 0, rejected: 0, facts: 0, memOK: 0, hybOK: 0, trOK: 0, n: 0 }
 );
-console.log(`\naggregates: questions=${agg.n} memory answered well=${agg.memOK} transcript answered well=${agg.trOK}`);
+console.log(`\naggregates: questions=${agg.n} | ledger-only=${agg.memOK} | HYBRID=${agg.hybOK} | transcript=${agg.trOK}`);
 console.log(`extraction: ${agg.candidates} candidates -> ${agg.promoted} promoted, ${agg.rejected} rejected, ${agg.facts} canonical facts total`);
 console.log(`artifact: bench/replay-results-${TAG}.json`);
