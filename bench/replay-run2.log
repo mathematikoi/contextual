@@ -1,0 +1,48 @@
+loaded 500 records; selecting up to 1 per type, max 4
+types in run: knowledge-update, single-session-assistant
+
+=== [1/2] 6a1eabeb (knowledge-update) ===
+Q: What was my personal best time in the charity 5K run? | gold: 25 minutes and 50 seconds (or 25:50)
+windows: 23 (turns: 413)
+  window 0: parse fail (1772 chars), skipped
+  window 1/23: +0 promoted, 0 rejected
+  window 4/23: +9 promoted, 1 rejected
+  window 7/23: +1 promoted, 10 rejected
+  window 10/23: +5 promoted, 7 rejected
+  window 13/23: +5 promoted, 7 rejected
+  window 16/23: +3 promoted, 5 rejected
+  window 19/23: +5 promoted, 3 rejected
+  window 22/23: +6 promoted, 8 rejected
+  window 23/23: +5 promoted, 5 rejected
+canonical facts: 108
+memory:    [miss] I don't have that in memory.
+transcript:[miss] Your personal best time in the charity 5K run was 27:12.
+
+=== [2/2] 7161e7e2 (single-session-assistant) ===
+Q: I'm checking our previous chat about the shift rotation sheet for GM social media agents. Can you remind me what was the rotation for Admon on a Sunday? | gold: Admon was assigned to the 8 am - 4 pm (Day Shift) on Sundays.
+windows: 24 (turns: 550)
+  window 1/24: +2 promoted, 7 rejected
+  window 4/24: +5 promoted, 1 rejected
+  window 7/24: +3 promoted, 4 rejected
+  window 10/24: +0 promoted, 8 rejected
+  window 13/24: +5 promoted, 6 rejected
+  window 16/24: +0 promoted, 0 rejected
+  window 19/24: +2 promoted, 6 rejected
+  window 22/24: +0 promoted, 0 rejected
+  window 24/24: +4 promoted, 2 rejected
+canonical facts: 85
+memory:    [miss] I don't have that in memory.
+transcript:[hit] In the final shift rotation sheet, Admon works the 8 am - 4 pm shift on Sunday (and also has shifts 
+
+==== summary ====
+type | n | memory verdicts | transcript verdicts
+single-session-user | 1 | {"miss":1} | {"hit":1}
+multi-session | 1 | {"miss":1} | {"miss":1}
+single-session-preference | 1 | {"miss":1} | {"hit":1}
+temporal-reasoning | 1 | {"miss":1} | {"miss":1}
+knowledge-update | 1 | {"miss":1} | {"miss":1}
+single-session-assistant | 1 | {"miss":1} | {"hit":1}
+
+aggregates: questions=6 memory answered well=0 transcript answered well=3
+extraction: 1264 candidates -> 565 promoted, 661 rejected, 579 canonical facts total
+artifact: bench/replay-results.json

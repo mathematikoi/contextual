@@ -4,3 +4,89 @@ types in run: single-session-user, multi-session, single-session-preference, tem
 === [1/6] e47becba (single-session-user) ===
 Q: What degree did I graduate with? | gold: Business Administration
 windows: 24 (turns: 550)
+  window 1/24: +6 promoted, 6 rejected
+  window 4/24: +0 promoted, 1 rejected
+  window 7/24: +1 promoted, 5 rejected
+  window 10/24: +4 promoted, 9 rejected
+  window 13/24: +0 promoted, 7 rejected
+  window 16/24: +2 promoted, 1 rejected
+  window 19/24: +6 promoted, 9 rejected
+  window 22/24: +3 promoted, 6 rejected
+  window 24/24: +5 promoted, 5 rejected
+canonical facts: 85
+memory:    [miss] I don't have that in memory.
+transcript:[hit] You graduated with a degree in Business Administration.
+
+=== [2/6] 0a995998 (multi-session) ===
+Q: How many items of clothing do I need to pick up or return from a store? | gold: 3
+windows: 24 (turns: 484)
+  window 1/24: +8 promoted, 4 rejected
+  window 4/24: +1 promoted, 7 rejected
+  window 7/24: +3 promoted, 8 rejected
+  window 10/24: +7 promoted, 5 rejected
+  window 13/24: +0 promoted, 10 rejected
+  window 16/24: +4 promoted, 3 rejected
+  window 19/24: +5 promoted, 3 rejected
+  window 22/24: +1 promoted, 6 rejected
+  window 24/24: +1 promoted, 1 rejected
+canonical facts: 98
+memory:    [miss] You have one item to pick up: the exchanged boots (from Zara) — memory doesn't clearly show any othe
+transcript:[miss] You have two items to take care of: picking up your navy blue blazer from the dry cleaner, and picki
+
+=== [3/6] 8a2466db (single-session-preference) ===
+Q: Can you recommend some resources where I can learn more about video editing? | gold: The user would prefer responses that suggest resources specifically tailored to Adobe Premiere Pro, especially those tha
+windows: 24 (turns: 508)
+  window 1/24: +7 promoted, 0 rejected
+  window 4/24: +1 promoted, 8 rejected
+  window 7/24: +4 promoted, 4 rejected
+  window 10/24: +5 promoted, 2 rejected
+  window 13/24: +9 promoted, 0 rejected
+  window 16/24: +0 promoted, 9 rejected
+  window 19/24: +9 promoted, 2 rejected
+  window 22/24: +8 promoted, 1 rejected
+  window 24/24: +5 promoted, 3 rejected
+canonical facts: 108
+memory:    [miss] I don't have that in memory.
+transcript:[hit] You can check out Adobe's official Premiere Pro documentation and tutorials, YouTube channels like P
+
+=== [4/6] gpt4_59149c77 (temporal-reasoning) ===
+Q: How many days passed between my visit to the Museum of Modern Art (MoMA) and the 'Ancient Civilizations' exhibit at the Metropolitan Museum of Art? | gold: 7 days. 8 days (including the last day) is also acceptable.
+windows: 25 (turns: 484)
+  window 1/25: +11 promoted, 0 rejected
+  window 4/25: +2 promoted, 2 rejected
+  window 7/25: +8 promoted, 5 rejected
+  window 10/25: +4 promoted, 6 rejected
+  window 13/25: +3 promoted, 7 rejected
+  window 16/25: +5 promoted, 0 rejected
+  window 19/25: +2 promoted, 7 rejected
+  window 22/25: +6 promoted, 4 rejected
+  window 25/25: +2 promoted, 1 rejected
+canonical facts: 95
+memory:    [miss] I don't have that in memory.
+transcript:[miss] The transcript doesn't specify when the MoMA visit took place, so it's not possible to calculate how
+
+=== [5/6] 6a1eabeb (knowledge-update) ===
+Q: What was my personal best time in the charity 5K run? | gold: 25 minutes and 50 seconds (or 25:50)
+windows: 23 (turns: 413)
+  window 1/23: +8 promoted, 1 rejected
+  window 4/23: +2 promoted, 5 rejected
+  window 7/23: +12 promoted, 0 rejected
+  window 8: parse fail (846 chars), skipped
+  window 10/23: +6 promoted, 3 rejected
+  window 13/23: +8 promoted, 0 rejected
+  window 16/23: +2 promoted, 10 rejected
+  window 19/23: +3 promoted, 3 rejected
+/Users/mbarkerras/Desktop/projects/contextual/src/store.ts:60
+  throw new Error(`unresolvable term: ${x}`);
+        ^
+
+Error: unresolvable term: Morning: meditation then day planning
+    at expand (/Users/mbarkerras/Desktop/projects/contextual/src/store.ts:60:9)
+    at namedNodeOf (/Users/mbarkerras/Desktop/projects/contextual/src/store.ts:86:97)
+    at objectOf (/Users/mbarkerras/Desktop/projects/contextual/src/store.ts:83:10)
+    at MemStore.payloadQuad (/Users/mbarkerras/Desktop/projects/contextual/src/store.ts:168:47)
+    at MemStore.assert (/Users/mbarkerras/Desktop/projects/contextual/src/store.ts:176:25)
+    at runExtraction (/Users/mbarkerras/Desktop/projects/contextual/src/extract.ts:213:8)
+    at async <anonymous> (/Users/mbarkerras/Desktop/projects/contextual/scripts/replay-longmemeval.ts:196:20)
+
+Node.js v24.12.0

@@ -1,0 +1,146 @@
+[
+  {
+    "question_id": "e47becba",
+    "question_type": "single-session-user",
+    "question": "What degree did I graduate with?",
+    "gold": "Business Administration",
+    "extraction": {
+      "windows": 24,
+      "candidates": 217,
+      "promoted": 84,
+      "valueUpdated": 2,
+      "duplicate": 1,
+      "rejected": 130,
+      "reasons": {
+        "unparseable": 124,
+        "low-confidence": 3,
+        "origin-not-found": 2,
+        "unknown-predicate": 1
+      },
+      "canonicalFacts": 85
+    },
+    "memoryAnswer": "I don't have that in memory.",
+    "memoryVerdict": "miss",
+    "transcriptAnswer": "You graduated with a degree in Business Administration.",
+    "transcriptVerdict": "hit"
+  },
+  {
+    "question_id": "0a995998",
+    "question_type": "multi-session",
+    "question": "How many items of clothing do I need to pick up or return from a store?",
+    "gold": 3,
+    "extraction": {
+      "windows": 24,
+      "candidates": 228,
+      "promoted": 98,
+      "valueUpdated": 1,
+      "duplicate": 0,
+      "rejected": 129,
+      "reasons": {
+        "unparseable": 127,
+        "type-conflict": 2
+      },
+      "canonicalFacts": 98
+    },
+    "memoryAnswer": "You have one item to pick up: the exchanged boots (from Zara) — memory doesn't clearly show any other clothing pickups or returns.",
+    "memoryVerdict": "miss",
+    "transcriptAnswer": "You have two items to take care of: picking up your navy blue blazer from the dry cleaner, and picking up your exchanged pair of boots at Zara.",
+    "transcriptVerdict": "miss"
+  },
+  {
+    "question_id": "8a2466db",
+    "question_type": "single-session-preference",
+    "question": "Can you recommend some resources where I can learn more about video editing?",
+    "gold": "The user would prefer responses that suggest resources specifically tailored to Adobe Premiere Pro, especially those that delve into its advanced settings. They might not prefer general video editing resources or resources related to other video editing software.",
+    "extraction": {
+      "windows": 24,
+      "candidates": 213,
+      "promoted": 106,
+      "valueUpdated": 11,
+      "duplicate": 1,
+      "rejected": 95,
+      "reasons": {
+        "unparseable": 91,
+        "type-conflict": 1,
+        "low-confidence": 2,
+        "origin-not-found": 1
+      },
+      "canonicalFacts": 108
+    },
+    "memoryAnswer": "I don't have that in memory.",
+    "memoryVerdict": "miss",
+    "transcriptAnswer": "You can check out Adobe's official Premiere Pro documentation and tutorials, YouTube channels like Premiere Bro and Video Copilot, and online courses on platforms like Udemy, LinkedIn Learning, and Skillshare.",
+    "transcriptVerdict": "hit"
+  },
+  {
+    "question_id": "gpt4_59149c77",
+    "question_type": "temporal-reasoning",
+    "question": "How many days passed between my visit to the Museum of Modern Art (MoMA) and the 'Ancient Civilizations' exhibit at the Metropolitan Museum of Art?",
+    "gold": "7 days. 8 days (including the last day) is also acceptable.",
+    "extraction": {
+      "windows": 25,
+      "candidates": 190,
+      "promoted": 91,
+      "valueUpdated": 9,
+      "duplicate": 0,
+      "rejected": 90,
+      "reasons": {
+        "type-conflict": 1,
+        "unparseable": 87,
+        "low-confidence": 2
+      },
+      "canonicalFacts": 95
+    },
+    "memoryAnswer": "I don't have that in memory.",
+    "memoryVerdict": "miss",
+    "transcriptAnswer": "The transcript doesn't specify when the MoMA visit took place, so it's not possible to calculate how many days passed between it and the \"Ancient Civilizations\" exhibit at the Met (which you attended \"today\" in that conversation).",
+    "transcriptVerdict": "miss"
+  },
+  {
+    "question_id": "6a1eabeb",
+    "question_type": "knowledge-update",
+    "question": "What was my personal best time in the charity 5K run?",
+    "gold": "25 minutes and 50 seconds (or 25:50)",
+    "extraction": {
+      "windows": 23,
+      "candidates": 224,
+      "promoted": 106,
+      "valueUpdated": 3,
+      "duplicate": 1,
+      "rejected": 114,
+      "reasons": {
+        "unparseable": 111,
+        "low-confidence": 2,
+        "type-conflict": 1
+      },
+      "canonicalFacts": 108
+    },
+    "memoryAnswer": "I don't have that in memory.",
+    "memoryVerdict": "miss",
+    "transcriptAnswer": "Your personal best time in the charity 5K run was 27:12.",
+    "transcriptVerdict": "miss"
+  },
+  {
+    "question_id": "7161e7e2",
+    "question_type": "single-session-assistant",
+    "question": "I'm checking our previous chat about the shift rotation sheet for GM social media agents. Can you remind me what was the rotation for Admon on a Sunday?",
+    "gold": "Admon was assigned to the 8 am - 4 pm (Day Shift) on Sundays.",
+    "extraction": {
+      "windows": 24,
+      "candidates": 192,
+      "promoted": 80,
+      "valueUpdated": 8,
+      "duplicate": 1,
+      "rejected": 103,
+      "reasons": {
+        "unparseable": 101,
+        "type-conflict": 2
+      },
+      "canonicalFacts": 85
+    },
+    "memoryAnswer": "I don't have that in memory.",
+    "memoryVerdict": "miss",
+    "transcriptAnswer": "In the final shift rotation sheet, Admon works the 8 am - 4 pm shift on Sunday (and also has shifts Monday night, Wednesday evening, Friday day, and Saturday night that week).",
+    "transcriptVerdict": "hit"
+  }
+]

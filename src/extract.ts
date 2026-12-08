@@ -68,12 +68,21 @@ const DEFAULT_CONFIDENCE_FLOOR = 0.7;
 const TYPES = new Set(["mem:Decision", "mem:Constraint", "mem:Task"]);
 const RDF_TYPE = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
 
-function isTermish(v: string): boolean {
-  return v === "a" || v.startsWith('"') || /^[a-z][a-z0-9-]*:/i.test(v) || v.startsWith("<");
+const KNOWN_PREFIXES = ["mem:", "pi:", "rdf:", "rdfs:", "ex:", "xsd:"];
+function isTermish(v: unknown): boolean {
+  if (typeof v !== "string") return false;
+  if (v === "a" || v.startsWith('"') || v.startsWith("<") || v.startsWith("https://")) return true;
+  const colon = v.indexOf(":");
+  return colon > 0 && KNOWN_PREFIXES.includes(v.slice(0, colon + 1).toLowerCase()) && !v.slice(colon + 1).includes(" ");
 }
 
+/** Total: malformed candidates (LLM output shape drift) reject, never throw. */
 function parseableTerms(c: Candidate): boolean {
-  return isTermish(c.s) && !/\s/.test(c.s) && isTermish(c.p) && !/\s/.test(c.p) && isTermish(c.o);
+  return (
+    isTermish(c.s) && !/\s/.test(c.s) &&
+    isTermish(c.p) && !/\s/.test(c.p) &&
+    isTermish(c.o)
+  );
 }
 
 /** Object keys strip literal quoting so "B" and B compare equal. */
@@ -177,6 +186,7 @@ export async function runExtraction(
     // value update? same s+p with different live object
     const prior = live.find((f) => shrink(f.s) === shrink(c.s) && f.p === pNorm && objKey(f.o) !== objKey(c.o));
     if (prior) {
+      try {
       kb.assert({
         session: opts.session,
         entryId: c.fromEntryId,
@@ -199,21 +209,31 @@ export async function runExtraction(
         model: extractor,
         rationale: c.rationale,
       });
+      } catch {
+        reject("unparseable");
+        continue;
+      }
       outcomes.push({ candidate: c, disposition: "value-updated" });
       quarantineRecord(kb, graph, runId, c, "value-updated");
       continue;
     }
 
-    // promote
-    kb.assert({
-      session: opts.session,
-      entryId: c.fromEntryId,
-      s: c.s,
-      p: c.p,
-      o: c.o,
-      model: extractor,
-      confidence: c.confidence,
-    });
+    // promote (contained: a store-level failure means the candidate was
+    // malformed in ways the shape gate missed — quarantine it, never crash)
+    try {
+      kb.assert({
+        session: opts.session,
+        entryId: c.fromEntryId,
+        s: c.s,
+        p: c.p,
+        o: c.o,
+        model: extractor,
+        confidence: c.confidence,
+      });
+    } catch {
+      reject("unparseable");
+      continue;
+    }
     outcomes.push({ candidate: c, disposition: "promoted" });
     quarantineRecord(kb, graph, runId, c, "promoted");
 

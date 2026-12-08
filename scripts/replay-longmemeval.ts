@@ -40,6 +40,10 @@ async function llm(prompt: string, maxTokens = 16384): Promise<string> {
         body: JSON.stringify({
           model: MODEL,
           max_tokens: budget,
+          // GLM-5.3 burns minutes thinking per window without this;
+          // low effort = seconds, negligible reasoning. The budget-doubling
+          // fallback below covers the rare thinking-heavy stragglers.
+          reasoning_effort: "low",
           messages: [{ role: "user", content: prompt }],
         }),
       });
@@ -94,9 +98,22 @@ const data: Record[] = JSON.parse(readFileSync("bench/data/longmemeval_s.json", 
 console.log(`loaded ${data.length} records; selecting up to ${numByType} per type, max ${MAX_RECORDS}`);
 
 // deterministic type-balanced selection
+const onlyIdx = args.indexOf("--only");
+const onlyTypes = onlyIdx >= 0 ? new Set(args[onlyIdx + 1].split(",")) : null;
+// resume: merge into existing artifact rather than clobber it
+const results: RunResult[] = (() => {
+  try {
+    return JSON.parse(readFileSync("bench/replay-results.json", "utf8"));
+  } catch {
+    return [];
+  }
+})();
+const doneIds = new Set(results.map((r) => r.question_id));
 const chosen: Record[] = [];
 const seen = new Map<string, number>();
 for (const r of data) {
+  if (doneIds.has(r.question_id)) continue;
+  if (onlyTypes && !onlyTypes.has(r.question_type)) continue;
   const have = seen.get(r.question_type) ?? 0;
   if (have < numByType) {
     seen.set(r.question_type, have + 1);
@@ -164,7 +181,6 @@ interface RunResult {
 }
 
 mkdirSync("bench", { recursive: true });
-const results: RunResult[] = [];
 
 for (const [ri, rec] of chosen.entries()) {
   console.log(`\n=== [${ri + 1}/${chosen.length}] ${rec.question_id} (${rec.question_type}) ===`);
