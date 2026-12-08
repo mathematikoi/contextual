@@ -306,8 +306,13 @@ export default function (pi: ExtensionAPI) {
       );
     });
 
-  const showOverlay = async (title: string, text: string, ctx: ExtensionCommandContext) => {
-    const md = "```\n" + (text || "(empty)") + "\n```";
+  const showOverlay = async (
+    title: string,
+    text: string,
+    ctx: ExtensionCommandContext,
+    mono = true,
+  ) => {
+    const md = mono ? "```\n" + (text || "(empty)") + "\n```" : text || "(empty)";
     if (ctx.mode === "tui") {
       await ctx.ui.custom((_tui, theme, _kb, done) => {
         const container = new Container();
@@ -351,6 +356,77 @@ export default function (pi: ExtensionAPI) {
     return subjectCache;
   };
 
+  const relTime = (iso?: string | null): string => {
+    if (!iso) return "";
+    const s = Math.max(0, Date.now() - Date.parse(iso)) / 1000;
+    if (s < 60) return "just now";
+    if (s < 3600) return `${(s / 60) | 0}m ago`;
+    if (s < 86400) return `${(s / 3600) | 0}h ago`;
+    if (s < 7 * 86400) return `${(s / 86400) | 0}d ago`;
+    const d = new Date(iso);
+    const y = d.getFullYear() === new Date().getFullYear() ? undefined : "numeric";
+    return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: y });
+  };
+
+  /** Group consecutive statements sharing one receipt under a single stanza:
+   *  values first, receipt second, never letting the mechanics drown the story. */
+  const renderWhyMd = (data: any): string => {
+    const short = (m?: string | null) => (m ? m.split("/").pop()!.replace(/-\d.*$/, "") : "agent");
+    const L: string[] = [];
+    if (data.replacedBy?.length)
+      L.push(
+        `*superseded by \`${data.replacedBy.join("\`, \`")}\` — kept for audit, never rehydrated*`,
+        "",
+      );
+    const stmts: any[] = data.statements ?? [];
+    const live = stmts.filter((s) => s.status === "live");
+    const stale = stmts.filter((s) => s.status !== "live");
+    const isRef = (o?: string) => !!o && /^[a-z][a-z0-9-]*:/i.test(o);
+
+    const section = (title: string, list: any[], mark: string) => {
+      if (!list.length) return;
+      L.push(`### ${title}`, "");
+      let prev: string | null = null;
+      for (const f of list) {
+        const receipt = [
+          f.model?.startsWith("extraction:") ? "extracted" : "agent",
+          short(f.model),
+          relTime(f.assertedAt),
+          f.confidence && f.confidence !== "1" ? `conf ${f.confidence}` : "",
+          `receipt ${f.entryIds.join(", ")}`,
+        ]
+          .filter(Boolean)
+          .join(" · ");
+        if (receipt !== prev) {
+          if (prev !== null) L.push("");
+          L.push(`↳ ${receipt}`);
+          prev = receipt;
+        }
+        const obj = isRef(f.o) ? `\`${f.o}\`` : `**${f.o}**`;
+        L.push(`· ${obj} — ${f.p}${mark}`);
+      }
+      L.push("");
+    };
+
+    if (live.length) section("now — what memory believes", live, "");
+    if (stale.length) section("history — kept for audit", stale, " · *(retired)*");
+    if (data.proposals?.length) {
+      L.push("### extraction proposals", "");
+      for (const r of data.proposals)
+        L.push(
+          `· ${r.disposition ?? "?"}${r.reason ? ` — ${r.reason}` : ""} · conf ${r.confidence ?? "?"}${r.run ? ` · run ${r.run}` : ""}`,
+        );
+      L.push("");
+    }
+    if (!stmts.length && !data.proposals?.length)
+      L.push(`*nothing recorded under \`${data.subject}\`*`, "");
+    L.push(
+      "---",
+      `*receipt ids are the session turns that produced each statement — raw ledger: \`ctx why ${data.subject}\` · one-fact provenance: \`ctx audit <s> <p> <o>\`*`,
+    );
+    return L.join("\n");
+  };
+
   pi.registerCommand("why", {
     description: "Receipts for a memory subject — ctx why, without leaving pi",
     getArgumentCompletions: async (prefix: string) => {
@@ -360,17 +436,30 @@ export default function (pi: ExtensionAPI) {
     handler: async (args, ctx) => {
       const raw = args.trim();
       if (!raw) {
-        const hint = (await knownSubjects()).slice(0, 8).join("  ");
-        if (ctx.hasUI)
-          ctx.ui.notify(
-            `Usage: /why <subject>${hint ? " — e.g. " + hint : " (memory is empty)"}`,
-            "warning",
-          );
+        const subs = await knownSubjects();
+        if (!subs.length) {
+          if (ctx.hasUI) ctx.ui.notify("memory is empty — nothing to ask about yet", "warning");
+          return;
+        }
+        const menu = [
+          "### pick a subject",
+          "",
+          ...subs.slice(0, 10).map((s) => `- \`${s}\``),
+          "",
+          "*Tab-completion knows the rest; /why <subject> tells its story. The raw ledger stays in the terminal: `ctx why <subject>`.*",
+        ].join("\n");
+        await showOverlay("why — pick a subject", menu, ctx, false);
         return;
       }
       const subject = raw.includes(":") ? raw : "ex:" + raw;
-      const out = await runCtx(`why ${subject}`);
-      await showOverlay(`Why ${subject} — receipts`, out, ctx);
+      const out = await runCtx(`why ${subject} --json`);
+      let md: string;
+      try {
+        md = renderWhyMd(JSON.parse(out));
+      } catch {
+        md = "```\n" + out + "\n```"; // structured mode failed: show raw, never lie
+      }
+      await showOverlay(`why ${subject} — the receipts, told plainly`, md, ctx, false);
     },
   });
 

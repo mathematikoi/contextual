@@ -139,6 +139,27 @@ switch (cmd) {
     }
     const proposals = quarantineFor(kb, `https://contextual.project/ns/ex#${slug}`);
 
+    if (args.includes("--json")) {
+      // structured mode for the harness: data for human presentation, not raw
+      console.log(JSON.stringify({
+        subject: as,
+        status: live.some((f) => f.s === as) ? "canonical" : factsAbout.length ? "stale" : "unknown",
+        replacedBy: [...new Set(replacedBy)],
+        replaces: [...new Set(supersedesBy)],
+        proposals: proposals.map((r) => ({
+          disposition: r.disposition ?? null, reason: r.reason ?? null,
+          run: r.fromRun ?? null, confidence: r.confidence ?? null, rationale: r.rationale ?? null,
+        })),
+        statements: factsAbout.map((f) => ({
+          s: f.s, p: f.p, o: f.o,
+          status: liveSet.has(`${f.s}|${f.p}|${f.o}`) ? "live" : "stale",
+          model: f.model ?? null, entryIds: f.entryIds,
+          assertedAt: f.assertedAt ?? null, confidence: f.confidence ?? null,
+          rationale: f.rationale ?? null,
+        })),
+      }, null, 2));
+      break;
+    }
     const status = live.some((f) => f.s === as)
       ? "canonical (live knowledge)"
       : factsAbout.length
