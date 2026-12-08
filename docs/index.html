@@ -73,12 +73,12 @@ CONTEXTUAL_EXTRACT=on pi
 <span class="c"># or use the CLI while it's running</span>
 ctx why &lt;subject&gt;      <span class="c"># receipts, narrated</span>
 ctx knowledge         <span class="c"># what the memory currently holds</span>
-ctx studio            <span class="c"># visual graph editor</span>
+ctx studio            <span class="c"># the KB as four views: entities, facts, timeline, map</span>
 
 <span class="c"># or without leaving pi at all:</span>
-/why &lt;subject&gt;       <span class="c"># receipts overlay, Tab-completes</span>
-/memory              <span class="c"># the knowledge view, in place</span>
-/studio              <span class="c"># spawns the graph editor</span></pre>
+/why &lt;subject&gt;       <span class="c"># receipts narrated as a story — Tab-completes</span>
+/memory              <span class="c"># the raw knowledge dump, in place</span>
+/studio              <span class="c"># opens the studio in a browser</span></pre>
 </div></section>
 
 <section><div class="wrap">
@@ -139,14 +139,15 @@ user: <span class="k">"i am 17 years old"</span></pre>
     <div class="card"><h4>ctx audit [s p o]</h4><p>live vs stale ledger dump with provenance; or the full provenance of one fact</p></div>
     <div class="card"><h4>ctx validate &lt;sessions…&gt;</h4><p>five audit arms: dangling provenance, ontology contradictions, stale-leak, cycles, SHACL contract</p></div>
     <div class="card"><h4>ctx compact &lt;session&gt;</h4><p>KB-grounded compaction next to pi's default — every surviving fact cited, supersession proven, machine-checkable</p></div>
-    <div class="card"><h4>ctx studio</h4><p>a local visual graph editor over the whole ledger; every edit goes through the same receipt-ed write path</p></div>
-    <div class="card"><h4>/why · /memory · /studio</h4><p>in-harness commands: receipts and the knowledge view as overlays right inside pi, plus one keystroke to the editor — same rendering path as the CLI</p></div>
+    <div class="card"><h4>ctx studio</h4><p>the KB browsed like Wikidata: entity pages with the receipts printed on every row, faceted facts grid, timeline, and a map view for orientation — every edit goes through the same receipt-ed write path</p></div>
+    <div class="card"><h4>/why · /memory · /studio</h4><p>in-harness commands: /why narrates receipts as a story — values bold, mechanics demoted to one dim line; /memory keeps the raw dump. The harness gets the human surface, the terminal keeps the machine one</p></div>
   </div>
 </div></section>
 
 <section><div class="wrap">
   <h2>Under the hood</h2>
   <p class="muted">Standards-first on purpose — your memory is inspectable and portable, not a proprietary blob: RDF / RDF-star (provenance), named graphs per session, SPARQL via Comunica, SHACL contracts, line-oriented N-Quads that diff cleanly in git ("memory as source" — review what any session taught your agent, commit by commit). Built on n3.js and shacl-engine.</p>
+<p class="muted">And one interface doctrine carried through CLI, studio, and harness alike: <b>entities navigate, graphs orient.</b> Semantic data is read on entity pages with receipts on every row; force-graphs remain maps, never the interface — pages, tables and timelines are what survive scale.</p>
 </div></section>
 
 <footer>
