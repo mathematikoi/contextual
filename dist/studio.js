@@ -208,6 +208,18 @@ export async function serve(studio, port) {
                 return;
             }
             if (req.method === "POST") {
+                // CSRF guard: this server mutates memory with no auth, and a browser
+                // sends cross-site "simple" POSTs without a preflight. Require JSON
+                // (which forces a preflight cross-origin) and a same-origin Origin.
+                const origin = req.headers.origin;
+                if (origin && !/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin)) {
+                    json(res, 403, { error: "cross-origin write rejected" });
+                    return;
+                }
+                if (!String(req.headers["content-type"] ?? "").includes("application/json")) {
+                    json(res, 415, { error: "content-type must be application/json" });
+                    return;
+                }
                 const bodyStudio = await readBody(req);
                 switch (route) {
                     case "/api/add": {
@@ -250,8 +262,12 @@ export async function serve(studio, port) {
             json(res, 400, { error: String(e) });
         }
     });
-    await new Promise((resolve) => server.listen(port, "127.0.0.1", () => {
-        console.log(`ctx studio — http://127.0.0.1:${port}`);
-        resolve();
-    }));
+    await new Promise((resolve, reject) => {
+        server.once("error", reject);
+        server.listen(port, "127.0.0.1", () => {
+            console.log(`ctx studio — http://127.0.0.1:${port}`);
+            resolve();
+        });
+    });
+    return server;
 }

@@ -7,7 +7,7 @@
  */
 import { canonical, stale, contextAbout, shrink, type Provenance } from "./queries.js";
 import type { MemStore } from "./store.js";
-import { MEM } from "./vocab.js";
+import { HARNESS, MEM } from "./vocab.js";
 
 export interface CompactionResult {
   summary: string;
@@ -26,7 +26,7 @@ const kindOf = (f: Provenance): string => shrink(f.o).replace("mem:", "").replac
 function render(f: Provenance): string {
   const slug = shrink(f.s).replace(/^(mem|ex):/, "");
   const obj = f.o.startsWith('"') ? f.o : shrink(f.o).replace(/^(mem|ex):/, "");
-  const prov = ` (pi:entry:${f.entryIds.join(", ")})`;
+  const prov = ` (${HARNESS.receiptPrefix}${f.entryIds.join(", ")})`;
   return `- ${slug} ${shrink(f.p).replace(/^(mem|pi|rdf):/, "")} ${obj}${prov}`;
 }
 

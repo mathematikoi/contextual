@@ -1,19 +1,19 @@
 /**
- * The memory store: an n3 quad store with one named graph per pi session,
+ * The memory store: an n3 quad store with one named graph per agent session,
  * RDF-star provenance on every statement, and an append-only changelog
  * (tombstones, never deletes).
  *
- * Graphs:
- *   pi:graph/session/<id>   payload statements the agent asserted
- *   default graph           RDF-star annotations (provenance, confidence, ...)
- *   pi:graph/changelog      mem:supersedes edges + their annotations
- *   pi:graph/meta           entry id -> session graph registry
+ * Graphs (namespace supplied by the active harness adapter):
+ *   <harness>:graph/session/<id>   payload statements the agent asserted
+ *   default graph                  RDF-star annotations (provenance, confidence, ...)
+ *   <harness>:graph/changelog      mem:supersedes edges + their annotations
+ *   <harness>:graph/meta           entry id -> session graph registry
  */
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { DataFactory, Parser, Store, type Quad, type Quad_Subject, type Quad_Predicate, type Quad_Object, type Term } from "n3";
-import { CHANGELOG, MEM, META, PREFIXES, RDF, XSD, sessionGraph } from "./vocab.js";
+import { CHANGELOG, HARNESS, HARNESS_NS, MEM, META, PREFIXES, RDF, XSD, sessionGraph } from "./vocab.js";
 
 const { namedNode, literal, quad, defaultGraph, blankNode } = DataFactory;
 
@@ -101,6 +101,42 @@ export function term(termStr: string): Term {
   return namedNodeOf(termStr);
 }
 
+/** Characters that would let a term escape its slot in a Turtle fragment. */
+const UNSAFE_IRI = /[\s<>"{}|^`\\]/;
+
+function safeIri(iri: string): string {
+  if (!iri || UNSAFE_IRI.test(iri)) throw new Error(`unsafe IRI term: ${JSON.stringify(iri)}`);
+  return iri;
+}
+
+/**
+ * Validate a term string before it is spliced into the annotation fragment
+ * that is parsed back into the store. Terms arrive from tool arguments,
+ * session exports and extraction output, so "it looks like an IRI" is not
+ * enough: it must be a single Turtle token.
+ */
+export function assertSafeTerm(termStr: string): string {
+  if (termStr.startsWith('"')) {
+    const m = termStr.match(/^"((?:[^"\\]|\\.)*)"(?:\^\^(.+))?$/);
+    if (!m) throw new Error(`unsafe literal term: ${JSON.stringify(termStr)}`);
+    if (m[2]) safeIri(m[2].startsWith("<") ? m[2].slice(1, -1) : expand(m[2]));
+    return termStr;
+  }
+  const iri = termStr === "a" ? RDF + "type" : termStr.startsWith("<") ? termStr.slice(1, -1) : expand(termStr);
+  safeIri(iri);
+  return termStr;
+}
+
+/** True when a term survives the annotation-fragment grammar. */
+export function isSafeTerm(termStr: string): boolean {
+  try {
+    assertSafeTerm(termStr);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export class MemStore {
   readonly store = new Store();
   revisions = 0;
@@ -119,6 +155,16 @@ export class MemStore {
     o: string,
     meta: { entryId: string; model?: string; confidence: number; rationale?: string; validFrom?: string; validUntil?: string }
   ) {
+    // Terms are spliced into Turtle text below: validate before building.
+    const ss = assertSafeTerm(s);
+    const sp = assertSafeTerm(p);
+    const so = assertSafeTerm(o);
+    const confidence = Number.isFinite(Number(meta.confidence)) ? Math.min(1, Math.max(0, Number(meta.confidence))) : 1;
+    const dateLiteral = (v: string) => {
+      const time = Date.parse(v);
+      if (Number.isNaN(time)) throw new Error(`invalid dateTime: ${JSON.stringify(v)}`);
+      return `${JSON.stringify(new Date(time).toISOString())}^^xsd:dateTime`;
+    };
     // explicit reifier URI, no blank nodes: the n3 writer renames blank nodes
     // on every save, which would break save→load→save identity.
     const id = createHash("sha256")
@@ -127,14 +173,14 @@ export class MemStore {
       .slice(0, 12);
     const reifier = `<${MEM}ann/${id}>`;
     const lines = [
-      `${reifier} rdf:reifies <<( ${t(s)} ${t(p)} ${t(o)} )>> ;`,
-      `mem:extractedFrom "pi:entry:${meta.entryId}"`,
+      `${reifier} rdf:reifies <<( ${t(ss)} ${t(sp)} ${t(so)} )>> ;`,
+      `mem:extractedFrom ${JSON.stringify(HARNESS.receiptPrefix + meta.entryId)}`,
       `mem:assertedAt "${new Date().toISOString()}"^^xsd:dateTime`,
-      `mem:confidence "${meta.confidence}"^^xsd:decimal`,
+      `mem:confidence "${confidence}"^^xsd:decimal`,
     ];
-    if (meta.model) lines.push(`mem:model "${meta.model.replace(/"/g, '\\"')}"`);
-    if (meta.validFrom) lines.push(`mem:validFrom "${meta.validFrom}"^^xsd:dateTime`);
-    if (meta.validUntil) lines.push(`mem:validUntil "${meta.validUntil}"^^xsd:dateTime`);
+    if (meta.model) lines.push(`mem:model ${JSON.stringify(meta.model)}`);
+    if (meta.validFrom) lines.push(`mem:validFrom ${dateLiteral(meta.validFrom)}`);
+    if (meta.validUntil) lines.push(`mem:validUntil ${dateLiteral(meta.validUntil)}`);
     if (meta.rationale) lines.push(`mem:rationale ${JSON.stringify(meta.rationale)}`);
     const head = lines[0];
     const rest = lines.slice(1).join(" ;\n    ");
@@ -237,14 +283,14 @@ export class MemStore {
     oldReifier?: string;
     newReifier?: string;
   }) {
-    const old = input.oldReifier ?? MemStore.reifierOf(input.s, input.p, input.o);
-    const next = input.newReifier ?? MemStore.reifierOf(input.by.s, input.by.p, input.by.o);
+    const old = safeIri(input.oldReifier ?? MemStore.reifierOf(input.s, input.p, input.o));
+    const next = safeIri(input.newReifier ?? MemStore.reifierOf(input.by.s, input.by.p, input.by.o));
     const lines = [
       `<${old}> <${MEM}retiredBy> <${next}>`,
       `<${old}> <${MEM}retiredAt> "${new Date().toISOString()}"^^<${XSD}dateTime>`,
-      `<${old}> <${MEM}extractedFrom> "pi:entry:${input.entryId}"`,
+      `<${old}> <${MEM}extractedFrom> ${JSON.stringify(HARNESS.receiptPrefix + input.entryId)}`,
     ];
-    if (input.model) lines.push(`<${old}> <${MEM}model> "${input.model.replace(/"/g, '\\"')}"`);
+    if (input.model) lines.push(`<${old}> <${MEM}model> ${JSON.stringify(input.model)}`);
     if (input.rationale) lines.push(`<${old}> <${MEM}rationale> ${JSON.stringify(input.rationale)}`);
     this.ingestAnnotations(lines.join(" .\n") + " .\n");
     return { retired: `${input.s} ${input.p} ${input.o}`, by: `${input.by.s} ${input.by.p} ${input.by.o}` };
@@ -255,8 +301,8 @@ export class MemStore {
     for (const id of entryIds) {
       this.addQuads([
         quad(
-          namedNode(PREFIXES.pi + `entry/${encodeURIComponent(id)}`),
-          namedNode(PREFIXES.pi + "seenIn"),
+          namedNode(`${HARNESS_NS}entry/${encodeURIComponent(id)}`),
+          namedNode(`${HARNESS_NS}seenIn`),
           namedNode(sessionGraph(session)),
           namedNode(META)
         ),

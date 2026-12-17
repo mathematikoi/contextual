@@ -232,7 +232,7 @@ const readBody = (req: http.IncomingMessage): Promise<StudioBody> =>
 
 const bad = (msg: string) => new Error(msg);
 
-export async function serve(studio: Studio, port: number): Promise<void> {
+export async function serve(studio: Studio, port: number): Promise<import("node:http").Server> {
   const page = readFileSync(new URL("./studio.html", import.meta.url).pathname, "utf8");
 
   const need = (b: StudioBody, ...keys: (keyof StudioBody)[]) => {
@@ -255,6 +255,18 @@ export async function serve(studio: Studio, port: number): Promise<void> {
         return;
       }
       if (req.method === "POST") {
+        // CSRF guard: this server mutates memory with no auth, and a browser
+        // sends cross-site "simple" POSTs without a preflight. Require JSON
+        // (which forces a preflight cross-origin) and a same-origin Origin.
+        const origin = req.headers.origin;
+        if (origin && !/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin)) {
+          json(res, 403, { error: "cross-origin write rejected" });
+          return;
+        }
+        if (!String(req.headers["content-type"] ?? "").includes("application/json")) {
+          json(res, 415, { error: "content-type must be application/json" });
+          return;
+        }
         const bodyStudio = await readBody(req);
         switch (route) {
           case "/api/add": {
@@ -305,10 +317,12 @@ export async function serve(studio: Studio, port: number): Promise<void> {
     }
   });
 
-  await new Promise<void>((resolve) =>
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
     server.listen(port, "127.0.0.1", () => {
       console.log(`ctx studio — http://127.0.0.1:${port}`);
       resolve();
-    })
-  );
+    });
+  });
+  return server;
 }

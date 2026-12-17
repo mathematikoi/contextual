@@ -1,15 +1,26 @@
 # contextual
 
-An experimental memory implementation for the [pi](https://github.com/earendil-works/pi) coding-agent harness, built on semantic-web technologies. The bet: a project-scoped RDF knowledge base of typed, RDF-star-provenance-carrying statements makes context compaction **targeted** and memory traceability **auditable** — in ways flat LLM summaries and vector recall are not.
+An experimental memory implementation for coding-agent harnesses ([pi](https://github.com/earendil-works/pi), [OpenCode](https://opencode.ai), Claude Code and Codex CLI today), built on semantic-web technologies. The bet: a project-scoped RDF knowledge base of typed, RDF-star-provenance-carrying statements makes context compaction **targeted** and memory traceability **auditable** — in ways flat LLM summaries and vector recall are not.
+
+The engine is harness-neutral: harness-specific behavior lives behind adapters in `src/harness/`, so another coding agent can be supported by adding one adapter and a thin mounting entry (see [docs/harness-adapters.md](docs/harness-adapters.md)).
 
 Sharing knowledge across agents and projects is the downstream **[contextual-hub](https://github.com/mathematikoi/contextual-hub)** (spec ratified; M1 next).
 
 ## Quickstart
 
 ```bash
-# as a pi package (extension + tools + compaction + rehydration)
-pi install github:mathematikoi/contextual
+# pi package (extension + tools + compaction + rehydration)
+pi install git:github.com/mathematikoi/contextual  # from source; npm publish pending
 CONTEXTUAL_EXTRACT=on pi        # background extraction, gated (default off)
+
+# OpenCode plugin (npm publish pending: install the package, then point OpenCode at it)
+npm pack && npm install ./contextual-memory-0.0.1.tgz
+# opencode.json: { "plugins": ["./node_modules/contextual-memory"] }
+
+# Claude Code / Codex plugin bundle (self-contained; from a checkout, after npm install)
+ctx plugin install                # writes ~/.contextual/plugin and prints the commands
+claude plugin marketplace add ~/.contextual/plugin && claude plugin install contextual@contextual
+codex plugin marketplace add ~/.contextual/plugin && codex plugin add contextual@contextual
 
 # CLI (after npm install / npm link)
 ctx knowledge                   # what memory holds, each fact citing its turn
@@ -24,7 +35,42 @@ ctx studio                      # visual graph editor
 ```
 
 Requires a configured model provider (extraction uses the session model).
-Memory lives in `.pi/memory/` per project — line-oriented N-Quads, git-diffable.
+Memory lives in the harness workspace per project (`.pi/memory/` on pi) — line-oriented N-Quads, git-diffable.
+
+## OpenCode plugin
+
+The same memory layer mounts in [OpenCode](https://opencode.ai) as a V2 plugin.
+`contextual-memory` is not on npm yet, so `opencode plugin add contextual-memory`
+cannot resolve; install the package into the project and point OpenCode at the
+installed directory:
+
+```bash
+npm pack && npm install ./contextual-memory-0.0.1.tgz   # or npm install /path/to/contextual
+```
+
+```jsonc
+// opencode.json
+{ "plugins": ["./node_modules/contextual-memory"] }
+// a checkout directory also works while developing
+{ "plugins": ["/path/to/contextual"] }
+// or place the package under .opencode/plugins/ and omit the config entry
+```
+
+Once published, `opencode plugin add contextual-memory` writes the global
+config for you and `{ "plugins": ["contextual-memory"] }` is the normal entry.
+
+Requires Node >= 22 on `PATH`: the plugin runs in OpenCode's Bun server but
+shells out to a Node process for SPARQL reads and extraction (Comunica cannot
+run under Bun). If that process fails, the session continues without memory.
+The package's root export is the TypeScript OpenCode entry for Bun; Node
+consumers should use the CLI (`dist/cli.js`) or the `contextual-memory/mcp` /
+`contextual-memory/hook` entries.
+
+Registers `memory.assert` / `memory.supersede` / `memory.query` tools, `/why`
+`/memory` `/studio` commands, session rehydration, KB-grounded compaction and
+opt-in idle extraction. Plugin options: `memoryDir`, `nodeBinary`,
+`allowOutsideMemoryDir`, `extract`, `extractModel`.
+`npm run verify:pack` checks the packed artifact from a clean install.
 
 ## Layout
 
@@ -38,6 +84,13 @@ src/compaction.ts   KB-grounded compaction: what session_before_compact returns
 src/validate.ts     audit checks: dangling provenance, disjointness contradiction,
                     stale-fact leak, supersede cycles
 src/pi-session.ts   pi JSONL session parsing + memory.* tool-call replay
+src/harness/        harness-neutral adapter contract, registry, and the pi,
+                    OpenCode, Claude Code and Codex adapters
+                    (see docs/harness-adapters.md)
+src/hook.ts         harness-neutral hook handler: rehydrate memory, spool receipts
+src/mcp.ts          MCP stdio server: memory_assert/supersede/query/why
+src/plugin.ts       generates the Claude Code / Codex plugin bundle
+src/receipts.ts     hook-to-MCP receipt spool
 src/cli.ts          headless CLI (no pi, no API keys)
 src/studio.ts       the studio: local graph UI over the KB (see Studio)
 src/studio.html     the studio client: canvas force-graph, provenance panel,

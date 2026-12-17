@@ -86,4 +86,4 @@ export interface StudioBody {
     confidence?: number;
     rationale?: string;
 }
-export declare function serve(studio: Studio, port: number): Promise<void>;
+export declare function serve(studio: Studio, port: number): Promise<import("node:http").Server>;

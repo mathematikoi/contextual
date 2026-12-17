@@ -6,12 +6,12 @@
  * canonical set — exactly complete, provably stale-free.
  */
 import { canonical, stale, contextAbout, shrink } from "./queries.js";
-import { MEM } from "./vocab.js";
+import { HARNESS, MEM } from "./vocab.js";
 const kindOf = (f) => shrink(f.o).replace("mem:", "").replace("ex:", "");
 function render(f) {
     const slug = shrink(f.s).replace(/^(mem|ex):/, "");
     const obj = f.o.startsWith('"') ? f.o : shrink(f.o).replace(/^(mem|ex):/, "");
-    const prov = ` (pi:entry:${f.entryIds.join(", ")})`;
+    const prov = ` (${HARNESS.receiptPrefix}${f.entryIds.join(", ")})`;
     return `- ${slug} ${shrink(f.p).replace(/^(mem|pi|rdf):/, "")} ${obj}${prov}`;
 }
 /** Render the KB-grounded summary: live knowledge, then retired knowledge with why. */

@@ -1,0 +1,10 @@
+{
+  "name": "contextual-opencode-plugin",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "OpenCode plugin entry for contextual (loads the built core from ../dist).",
+  "exports": {
+    ".": "./index.ts"
+  }
+}

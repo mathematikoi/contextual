@@ -33,6 +33,15 @@ export declare function subjectOf(termStr: string): Quad_Subject;
 export declare function predicateOf(termStr: string): Quad_Predicate;
 export declare function objectOf(termStr: string): Quad_Object;
 export declare function term(termStr: string): Term;
+/**
+ * Validate a term string before it is spliced into the annotation fragment
+ * that is parsed back into the store. Terms arrive from tool arguments,
+ * session exports and extraction output, so "it looks like an IRI" is not
+ * enough: it must be a single Turtle token.
+ */
+export declare function assertSafeTerm(termStr: string): string;
+/** True when a term survives the annotation-fragment grammar. */
+export declare function isSafeTerm(termStr: string): boolean;
 export declare class MemStore {
     readonly store: Store<import("@rdfjs/types").Quad, Quad, import("@rdfjs/types").Quad, import("@rdfjs/types").Quad>;
     revisions: number;

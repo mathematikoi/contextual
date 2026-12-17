@@ -5,18 +5,27 @@
  *  - staleLeak          : a generated context rehydrating a superseded fact
  *  - supersedeCycle     : cycles in the supersedes+ graph (tombstone sanity)
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { Validator } from "shacl-engine";
 import { canonical, extractedBy, stale } from "./queries.js";
 import { DataFactory, Parser, Store } from "n3";
-import { MEM } from "./vocab.js";
+import { HARNESS, MEM } from "./vocab.js";
 const { namedNode: asNN } = DataFactory;
+const RECEIPT = /^[A-Za-z][A-Za-z0-9_-]*:entry:(.*)$/;
 const allAnnotatedEntryIds = (kb) => {
     const ids = new Set();
     for (const q of kb.store.match(null, null, null, null)) {
-        if (q.predicate.value === `${MEM}extractedFrom`)
-            ids.add(q.object.value.replace(/^pi:entry:/, ""));
+        if (q.predicate.value !== `${MEM}extractedFrom`)
+            continue;
+        const raw = q.object.value;
+        const m = RECEIPT.exec(raw);
+        // Another harness's receipt (shared ledger) cannot be resolved against
+        // this session, so it is not evidence of dangling provenance.
+        if (m && !raw.startsWith(HARNESS.receiptPrefix))
+            continue;
+        ids.add(m ? m[1] : raw);
     }
     return ids;
 };
@@ -85,9 +94,13 @@ export function supersedeCycle(kb) {
  *  (shapes.ttl is the versioned, machine-readable contract; the annotate-
  *  everything minimums, disjointness, and quarantine record completeness are
  *  shared by every writer — tools, extraction, studio, humans). */
-export async function shaclValidation(kb, shapesFile = path.join(process.cwd(), "shapes.ttl")) {
+export async function shaclValidation(kb, shapesFile) {
+    // pi historically read ./shapes.ttl from the working directory; keep that
+    // first, and fall back to the shapes shipped with the package.
+    const local = path.join(process.cwd(), "shapes.ttl");
+    const file = shapesFile ?? (existsSync(local) ? local : fileURLToPath(new URL("../shapes.ttl", import.meta.url)));
     const shapes = new Store();
-    for (const q of new Parser().parse(readFileSync(shapesFile, "utf8")))
+    for (const q of new Parser().parse(readFileSync(file, "utf8")))
         shapes.add(q);
     const report = await new Validator(shapes, { factory: DataFactory }).validate({ dataset: kb.store });
     const findings = (report.results ?? []).map((r) => `${String(r.focusNode?.value ?? "?").split("#").pop()} on ${String(r.path?.value ?? "?").split("#").pop()}${(r.messages ?? [])[0]?.value ? ` — ${(r.messages ?? [])[0].value}` : ""}`);

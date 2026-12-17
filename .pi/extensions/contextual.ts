@@ -16,12 +16,13 @@ import { fileURLToPath } from "node:url";
 import { Type } from "typebox";
 import { join } from "node:path";
 import { MemStore } from "../../dist/store.js";
+import { HARNESS } from "../../dist/vocab.js";
 import { canonical, stale } from "../../dist/queries.js";
 import { kbCompaction } from "../../dist/compaction.js";
 import { runExtraction, type Candidate } from "../../dist/extract.js";
 import { QueryEngine } from "@comunica/query-sparql";
 
-const MEM_DIR = join(process.cwd(), ".pi", "memory");
+const MEM_DIR = join(process.cwd(), HARNESS.memoryDir);
 
 let kb: MemStore | null = null;
 let rehydrated = false;
@@ -157,7 +158,7 @@ export default function (pi: ExtensionAPI) {
     const live = await canonical(loadKb());
     if (live.length === 0) return;
     const rendered = live
-      .map((f) => `- ${f.s} ${f.p} ${f.o}  (pi:entry:${f.entryIds.join(", ")})`)
+      .map((f) => `- ${f.s} ${f.p} ${f.o}  (${HARNESS.receiptPrefix}${f.entryIds.join(", ")})`)
       .join("\n");
     return {
       message: {
@@ -192,7 +193,7 @@ export default function (pi: ExtensionAPI) {
       });
       await persist(ctx);
       return {
-        content: [{ type: "text", text: `asserted ${params.s} ${params.p} ${params.o} (from pi:entry:${entryId})` }],
+        content: [{ type: "text", text: `asserted ${params.s} ${params.p} ${params.o} (from ${HARNESS.receiptPrefix}${entryId})` }],
         details: { s: params.s, p: params.p, o: params.o, entryId },
       };
     },
@@ -221,7 +222,7 @@ export default function (pi: ExtensionAPI) {
       await persist(ctx);
       const dead = Array.isArray(params.dead) ? params.dead.join(", ") : params.dead;
       return {
-        content: [{ type: "text", text: `${dead} superseded by ${params.by} (from pi:entry:${entryId})` }],
+        content: [{ type: "text", text: `${dead} superseded by ${params.by} (from ${HARNESS.receiptPrefix}${entryId})` }],
         details: { by: params.by, dead: params.dead, entryId },
       };
     },

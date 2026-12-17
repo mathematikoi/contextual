@@ -1,0 +1,141 @@
+{
+  "session": {
+    "id": "ses_2026-12-07_contextual-kickoff",
+    "title": "contextual kickoff",
+    "directory": "/home/user/projects/contextual"
+  },
+  "messages": [
+    {
+      "id": "msg_0a000001",
+      "type": "user",
+      "time": { "created": 1765080660000 },
+      "text": "We need durable memory for the OpenCode harness. What approach should contextual take?"
+    },
+    {
+      "id": "msg_0a000002",
+      "type": "assistant",
+      "agent": "build",
+      "model": { "providerID": "acme", "id": "sonnet-4.5" },
+      "time": { "created": 1765080720000 },
+      "content": [
+        { "type": "text", "text": "Simplest thing that works: flat JSON summary pairs, updated on compaction. Let me record that decision." },
+        {
+          "type": "tool",
+          "id": "call_1",
+          "name": "memory_assert",
+          "state": { "status": "completed", "input": { "s": "ex:use-flat-summaries", "p": "a", "o": "mem:Decision", "model": "sonnet-4.5" }, "content": [{ "type": "text", "text": "asserted ex:use-flat-summaries a mem:Decision (from oc:entry:msg_0a000002)" }] }
+        }
+      ]
+    },
+    {
+      "id": "msg_0a000003",
+      "type": "assistant",
+      "agent": "build",
+      "time": { "created": 1765080780000 },
+      "content": [
+        { "type": "text", "text": "Add the label so future compaction renders it well." },
+        {
+          "type": "tool",
+          "id": "call_2",
+          "name": "memory_assert",
+          "state": { "status": "completed", "input": { "s": "ex:use-flat-summaries", "p": "mem:label", "o": "\"Use flat JSON summary pairs\"", "model": "sonnet-4.5" }, "content": [{ "type": "text", "text": "asserted" }] }
+        }
+      ]
+    },
+    {
+      "id": "msg_0a000004",
+      "type": "user",
+      "time": { "created": 1765081200000 },
+      "text": "Checks ran: RDF-star provenance works end-to-end on n3 + Comunica. We should store typed statements with per-statement provenance. Switch the approach to the RDF store, and keep one named graph per session."
+    },
+    {
+      "id": "msg_0a000005",
+      "type": "assistant",
+      "agent": "build",
+      "time": { "created": 1765081260000 },
+      "content": [
+        { "type": "text", "text": "Agreed — recording the new decision and superseding the flat approach." },
+        {
+          "type": "tool",
+          "id": "call_3",
+          "name": "memory_assert",
+          "state": { "status": "completed", "input": { "s": "ex:use-rdf-star", "p": "a", "o": "mem:Decision", "model": "sonnet-4.5" }, "content": [{ "type": "text", "text": "asserted" }] }
+        },
+        {
+          "type": "tool",
+          "id": "call_4",
+          "name": "memory_supersede",
+          "state": { "status": "completed", "input": { "by": "ex:use-rdf-star", "dead": "ex:use-flat-summaries", "rationale": "RDF-star provenance verified end-to-end on n3+Comunica; targeted compaction and audit need typed statements", "model": "sonnet-4.5" }, "content": [{ "type": "text", "text": "superseded ex:use-flat-summaries by ex:use-rdf-star" }] }
+        }
+      ]
+    },
+    {
+      "id": "msg_0a000006",
+      "type": "user",
+      "time": { "created": 1765081320000 },
+      "text": "Constraint from the spec session: the reasoning budget stays RDFS/OWL-RL, no description-logic prover. Also decide the named graph point explicitly."
+    },
+    {
+      "id": "msg_0a000007",
+      "type": "assistant",
+      "agent": "build",
+      "time": { "created": 1765081380000 },
+      "content": [
+        { "type": "text", "text": "Recording both the reasoning-budget constraint and the one-graph-per-session decision." },
+        {
+          "type": "tool",
+          "id": "call_5",
+          "name": "memory_assert",
+          "state": { "status": "completed", "input": { "s": "ex:owl-rl-only", "p": "a", "o": "mem:Constraint", "model": "sonnet-4.5" }, "content": [{ "type": "text", "text": "asserted" }] }
+        },
+        {
+          "type": "tool",
+          "id": "call_6",
+          "name": "memory_assert",
+          "state": { "status": "completed", "input": { "s": "ex:one-graph-per-session", "p": "a", "o": "mem:Decision", "model": "sonnet-4.5" }, "content": [{ "type": "text", "text": "asserted" }] }
+        },
+        {
+          "type": "tool",
+          "id": "call_7",
+          "name": "memory_assert",
+          "state": { "status": "completed", "input": { "s": "ex:one-graph-per-session", "p": "mem:label", "o": "\"One named graph per OpenCode session\"", "model": "sonnet-4.5" }, "content": [{ "type": "text", "text": "asserted" }] }
+        }
+      ]
+    },
+    {
+      "id": "msg_0a000008",
+      "type": "user",
+      "time": { "created": 1765081440000 },
+      "text": "Great. Also make sure the next session knows we benchmarked stack versions and RDF-star passed."
+    },
+    {
+      "id": "msg_0a000009",
+      "type": "assistant",
+      "agent": "build",
+      "time": { "created": 1765081500000 },
+      "content": [
+        { "type": "text", "text": "Few more facts for cross-session rehydration." },
+        {
+          "type": "tool",
+          "id": "call_8",
+          "name": "memory_assert",
+          "state": { "status": "completed", "input": { "s": "ex:rdf-star-verified", "p": "a", "o": "mem:Task", "model": "sonnet-4.5" }, "content": [{ "type": "text", "text": "asserted" }] }
+        },
+        {
+          "type": "tool",
+          "id": "call_9",
+          "name": "memory_assert",
+          "state": { "status": "completed", "input": { "s": "ex:rdf-star-verified", "p": "mem:label", "o": "\"RDF-star verified on n3 2.13.12 + Comunica 5.5.1\"", "model": "sonnet-4.5" }, "content": [{ "type": "text", "text": "asserted" }] }
+        }
+      ]
+    },
+    {
+      "id": "msg_0a000010",
+      "type": "compaction",
+      "status": "completed",
+      "reason": "manual",
+      "time": { "created": 1765085400000 },
+      "summary": "## Goal\nBuild a memory implementation for the OpenCode harness called contextual.\n\n## Key Decisions\n- Starts from a simple approach: flat JSON summary pairs looked like the way to go. Later the user mentioned RDF a couple times; details fuzzy.\n- Something about named graphs and a reasoning budget was discussed.\n\n## Next Steps\n1. Try the RDF thing if time permits."
+    }
+  ]
+}

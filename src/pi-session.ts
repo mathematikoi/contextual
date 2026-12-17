@@ -5,34 +5,11 @@
  * memory.* tool calls are the write path we replay with entry-id provenance.
  */
 import type { MemStore } from "./store.js";
+import type { Session, SessionEntry, ToolCall } from "./harness/types.js";
 
-export interface PiEntry {
-  type: string;
-  id: string;
-  parentId?: string | null;
-  timestamp?: string;
-  message?: {
-    role: string;
-    content: unknown;
-  };
-  summary?: string;
-  firstKeptEntryId?: string;
-  [k: string]: unknown;
-}
-
-export interface ToolCall {
-  tool: "memory.assert" | "memory.supersede";
-  args: Record<string, unknown>;
-  entryId: string;
-}
-
-export interface Session {
-  header: Record<string, unknown>;
-  entries: PiEntry[];
-  /** Message text, flattened, per entry id (for compaction seed matching). */
-  textById: Map<string, string>;
-  entryIds: Set<string>;
-}
+/** pi's entry shape is the neutral session entry shape. */
+export type PiEntry = SessionEntry;
+export type { Session, ToolCall };
 
 export function parseSession(text: string): Session {
   const lines = text.split("\n").filter((l) => l.trim());

@@ -1,20 +1,27 @@
 {
   "name": "contextual-memory",
   "version": "0.0.1",
-  "description": "RDF-star memory layer for the pi coding-agent harness: every fact carries a receipt back to the conversation that produced it.",
+  "description": "RDF-star memory layer for coding-agent harnesses (pi, OpenCode, Claude Code, Codex CLI): every fact carries a receipt back to the conversation that produced it.",
   "main": "dist/cli.js",
   "scripts": {
-    "test": "npm run acceptance",
+    "test": "npm run acceptance && npm run acceptance:harness",
     "build": "tsc && cp src/studio.html dist/",
     "start": "node dist/cli.js",
-    "acceptance": "tsx scripts/acceptance.ts",
+    "acceptance": "CONTEXTUAL_HARNESS=pi tsx scripts/acceptance.ts",
+    "acceptance:harness": "CONTEXTUAL_HARNESS=pi tsx scripts/acceptance-harness.ts",
+    "acceptance:opencode": "CONTEXTUAL_HARNESS=opencode tsx scripts/acceptance-opencode.ts",
+    "smoke:opencode": "CONTEXTUAL_HARNESS=opencode tsx scripts/plugin-smoke-opencode.ts",
+    "test:opencode": "npm run acceptance:opencode && npm run smoke:opencode",
     "demo": "tsx src/cli.ts compact fixtures/session.jsonl",
-    "bench": "tsx scripts/bench.ts"
+    "bench": "tsx scripts/bench.ts",
+    "verify:pack": "tsx scripts/verify-pack.ts"
   },
   "keywords": [
     "llm",
     "memory",
     "pi",
+    "pi-package",
+    "opencode",
     "coding-agent",
     "rdf",
     "rdf-star",
@@ -27,9 +34,24 @@
   "license": "MIT",
   "type": "module",
   "dependencies": {
-    "@comunica/query-sparql": "^5.5.1",
+    "@comunica/query-sparql": "^5.6.0",
     "n3": "^2.13.12",
-    "shacl-engine": "^1.1.6"
+    "shacl-engine": "^1.1.6",
+    "@opencode/plugin": "^2.5.1"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-agent-core": "*",
+    "@earendil-works/pi-ai": "*",
+    "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-tui": "*",
+    "typebox": "*"
+  },
+  "peerDependenciesMeta": {
+    "@earendil-works/pi-agent-core": { "optional": true },
+    "@earendil-works/pi-ai": { "optional": true },
+    "@earendil-works/pi-coding-agent": { "optional": true },
+    "@earendil-works/pi-tui": { "optional": true },
+    "typebox": { "optional": true }
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
@@ -47,8 +69,10 @@
   "files": [
     "dist",
     "src",
+    "opencode-plugin",
     ".pi/extensions",
     "shapes.ttl",
+    "docs/harness-adapters.md",
     "LICENSE",
     "README.md"
   ],
@@ -56,5 +80,15 @@
     "extensions": [
       "./.pi/extensions/contextual.ts"
     ]
+  },
+  "exports": {
+    ".": "./opencode-plugin/index.ts",
+    "./opencode-plugin": "./opencode-plugin/index.ts",
+    "./mcp": "./dist/mcp.js",
+    "./hook": "./dist/hook.js",
+    "./package.json": "./package.json"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

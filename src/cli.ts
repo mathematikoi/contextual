@@ -10,19 +10,20 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { kbCompaction } from "./compaction.js";
-import { canonical, provenanceOf, shrink, stale } from "./queries.js";
-import { keptTail, parseSession, replay, type Session } from "./pi-session.js";
+import { assertReadOnlySparql, canonical, provenanceOf, queryBindings, shrink, stale } from "./queries.js";
+import { keptTail, replay, type Session } from "./pi-session.js";
+import { HARNESS } from "./vocab.js";
 import { MemStore } from "./store.js";
 import { Studio, serve } from "./studio.js";
 import { validateAll } from "./validate.js";
-import { quarantineFor } from "./extract.js";
+import { quarantineFor, runExtraction } from "./extract.js";
 
 const [cmd, ...args] = process.argv.slice(2);
 const dir = (() => {
   const i = args.indexOf("--dir");
-  return i >= 0 ? args[i + 1] : path.join(process.cwd(), ".pi", "memory");
+  return i >= 0 ? args[i + 1] : path.join(process.cwd(), HARNESS.memoryDir);
 })();
-const sessionArg = () => args.find((a) => a.endsWith(".jsonl"));
+const sessionArg = () => args.find((a) => a.endsWith(HARNESS.session.extension));
 
 function loadKb(): MemStore {
   try {
@@ -35,18 +36,18 @@ function loadKb(): MemStore {
 function loadSession(): Session {
   const f = sessionArg();
   if (!f) {
-    console.error("need a fixture session .jsonl");
+    console.error(`need a session export (${HARNESS.session.format})`);
     process.exit(1);
   }
-  return parseSession(readFileSync(f, "utf8"));
+  return HARNESS.session.parse(readFileSync(f, "utf8"));
 }
 
 /** All sessions named on the command line, merged: the KB carries provenance
  *  across every session it was built from. */
 function allSessionEntryIds(): Set<string> {
   const ids = new Set<string>();
-  for (const f of args.filter((a) => a.endsWith(".jsonl"))) {
-    for (const id of parseSession(readFileSync(f, "utf8")).entryIds) ids.add(id);
+  for (const f of args.filter((a) => a.endsWith(HARNESS.session.extension))) {
+    for (const id of HARNESS.session.parse(readFileSync(f, "utf8")).entryIds) ids.add(id);
   }
   return ids;
 }
@@ -64,7 +65,11 @@ switch (cmd) {
     const kb = loadKb();
     const i = args.indexOf("--as-of");
     const facts = await canonical(kb, i >= 0 ? { asOf: args[i + 1] } : undefined);
-    for (const f of facts) console.log(`${f.s} ${f.p} ${f.o}  (pi:entry:${f.entryIds.join(", ")})`);
+    if (args.includes("--json")) {
+      console.log(JSON.stringify(facts));
+      break;
+    }
+    for (const f of facts) console.log(`${f.s} ${f.p} ${f.o}  (${HARNESS.receiptPrefix}${f.entryIds.join(", ")})`);
     break;
   }
   case "audit": {
@@ -74,9 +79,9 @@ switch (cmd) {
       console.log(JSON.stringify(await provenanceOf(kb, { s, p, o }), null, 2));
     } else {
       console.log("--- live ---");
-      for (const f of await canonical(kb)) console.log(`${f.s} ${f.p} ${f.o}  ← pi:entry:${f.entryIds.join(", ")}`);
+      for (const f of await canonical(kb)) console.log(`${f.s} ${f.p} ${f.o}  ← ${HARNESS.receiptPrefix}${f.entryIds.join(", ")}`);
       console.log("--- stale (kept for audit) ---");
-      for (const f of await stale(kb)) console.log(`${f.s} ${f.p} ${f.o}  ← pi:entry:${f.entryIds.join(", ")}`);
+      for (const f of await stale(kb)) console.log(`${f.s} ${f.p} ${f.o}  ← ${HARNESS.receiptPrefix}${f.entryIds.join(", ")}`);
     }
     break;
   }
@@ -174,7 +179,7 @@ switch (cmd) {
           : "agent-authored";
       const stated = liveSet.has(`${f.s}|${f.p}|${f.o}`) ? "live" : "stale";
       console.log(
-        `  - ${f.p} ${f.o.startsWith('"') ? f.o : f.o} — ${stated} · ${author} · pi:entry:${f.entryIds.join(", ")} · ${f.assertedAt ?? "?"} · conf ${f.confidence ?? "?"}${f.rationale ? ` · ${f.rationale}` : ""}`
+        `  - ${f.p} ${f.o.startsWith('"') ? f.o : f.o} — ${stated} · ${author} · ${HARNESS.receiptPrefix}${f.entryIds.join(", ")} · ${f.assertedAt ?? "?"} · conf ${f.confidence ?? "?"}${f.rationale ? ` · ${f.rationale}` : ""}`
       );
     }
     if (supersedesBy.length) console.log(`  replaced: ${[...new Set(supersedesBy)].join(", ")}`);
@@ -189,6 +194,83 @@ switch (cmd) {
     }
     break;
   }
+  case "query": {
+    // Arbitrary SPARQL for the harness. The engine dereferences SERVICE/LOAD
+    // and can evaluate unbounded joins, so this is a ledger reader only.
+    const sparql = args.filter((a, i) => !a.startsWith("--") && !(i > 0 && args[i - 1] === "--dir")).join(" ");
+    try {
+      assertReadOnlySparql(sparql);
+    } catch (e) {
+      console.error(String((e as Error).message));
+      process.exit(1);
+    }
+    const bindings: any = await queryBindings(loadKb(), sparql);
+    const timer = setTimeout(() => {
+      try {
+        bindings.destroy?.(new Error("query timeout (5s)"));
+      } catch {
+        /* already finished */
+      }
+    }, 5000);
+    const rows: Record<string, string>[] = [];
+    let truncated = false;
+    try {
+      for await (const row of bindings) {
+        if (rows.length >= 25) {
+          truncated = true;
+          break;
+        }
+        const r: Record<string, string> = {};
+        for (const [k, v] of row) r[k.value] = v.value;
+        rows.push(r);
+      }
+    } finally {
+      clearTimeout(timer);
+    }
+    console.log(JSON.stringify({ rows, truncated }));
+    break;
+  }
+  case "compact-context": {
+    // The harness compaction hook: kept transcript on stdin, summary JSON out.
+    const keptText = readFileSync(0, "utf8").trim();
+    const result = await kbCompaction(loadKb(), keptText ? { keptText } : {});
+    console.log(JSON.stringify(result));
+    break;
+  }
+  case "extract": {
+    // The harness extraction path: request JSON on stdin (session, entryIds,
+    // candidates, extractorName), run the gates, save, report JSON out.
+    const req = JSON.parse(readFileSync(0, "utf8"));
+    const kb = loadKb();
+    const report = await runExtraction(kb, {
+      session: String(req.session),
+      entryIds: new Set<string>(req.entryIds ?? []),
+      candidates: req.candidates ?? [],
+      extractorName: req.extractorName,
+    });
+    await kb.save(dir);
+    console.log(JSON.stringify(report));
+    break;
+  }
+  case "hook": {
+    // The generated plugin's hook entry: harness JSON on stdin, JSON on stdout.
+    const { main } = await import("./hook.js");
+    await main();
+    break;
+  }
+  case "mcp": {
+    // The generated plugin's MCP server: newline-delimited JSON-RPC on stdio.
+    const { main } = await import("./mcp.js");
+    await main();
+    break;
+  }
+  case "plugin": {
+    // Emit an installable bundle (hooks + MCP + skill + manifests) for every
+    // harness that declares a plugin target.
+    const { pluginCommand } = await import("./plugin.js");
+    await pluginCommand(args);
+    break;
+  }
   default:
-    console.log("commands: load | knowledge | audit [s p o] | validate <session.jsonl> | compact <session.jsonl> | studio [port] | why <subject>");
+    console.log("commands: load | knowledge [--json] | audit [s p o] | validate <session.json> | compact <session.json> | studio [port] | why <subject> | query <sparql> | compact-context | extract | hook | mcp | plugin install");
 }
